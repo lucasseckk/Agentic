@@ -20,11 +20,17 @@ struct IslandLayoutTests {
         #expect(layout.notch.size == IslandLayout.fallbackNotchSize)
     }
 
-    @Test func collapsedRectAddsEarsOnBothSides() {
+    @Test func collapsedRectMatchesNotchWithoutSideContent() {
         let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right)
-        #expect(layout.collapsedRect.minX == 759 - IslandLayout.earWidth)
-        #expect(layout.collapsedRect.maxX == 951 + IslandLayout.earWidth)
-        #expect(layout.collapsedRect.height == 33)
+        #expect(layout.collapsedRect(showsSides: false) == layout.notch)
+    }
+
+    @Test func collapsedRectAddsEarsForSideContent() {
+        let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right)
+        let rect = layout.collapsedRect(showsSides: true)
+        #expect(rect.minX == 759 - IslandLayout.earWidth)
+        #expect(rect.maxX == 951 + IslandLayout.earWidth)
+        #expect(rect.height == 33)
     }
 
     @Test func expandedRectIsCenteredAndTopAligned() {
@@ -38,7 +44,7 @@ struct IslandLayoutTests {
     @Test func hoverRectDependsOnState() {
         let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right)
         let belowNotch = CGPoint(x: layout.notch.midX, y: 1000)
-        #expect(!layout.hoverRect(isExpanded: false).contains(belowNotch))
-        #expect(layout.hoverRect(isExpanded: true).contains(belowNotch))
+        #expect(!layout.hoverRect(isExpanded: false, showsSides: false).contains(belowNotch))
+        #expect(layout.hoverRect(isExpanded: true, showsSides: false).contains(belowNotch))
     }
 }

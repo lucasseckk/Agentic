@@ -4,10 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${1:-release}"
-swift build -c "$CONFIG" --product Agentic
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/Agentic"
+# Build outside the repo: iCloud adds Finder attributes inside Documents, which breaks codesign.
+SCRATCH="${AGENTIC_SCRATCH:-$HOME/Library/Caches/Agentic-build/$(basename "$PWD")}"
+swift build -c "$CONFIG" --product Agentic --scratch-path "$SCRATCH"
+BIN="$(swift build -c "$CONFIG" --scratch-path "$SCRATCH" --show-bin-path)/Agentic"
 
-APP="build/Agentic.app"
+APP="$SCRATCH/Agentic.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/Agentic"

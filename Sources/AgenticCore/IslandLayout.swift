@@ -2,8 +2,9 @@ import CoreGraphics
 
 /// Geometry of the island in screen coordinates (origin bottom-left, like AppKit).
 public struct IslandLayout: Equatable, Sendable {
-    /// Width of the area left and right of the notch (status pill / wave / figure).
-    public static let earWidth: CGFloat = 36
+    /// Width added left and right of the notch when the island shows side content
+    /// (status pill, music wave, agent figure).
+    public static let earWidth: CGFloat = 32
     public static let expandedSize = CGSize(width: 560, height: 220)
     /// Notch size assumed on screens without a notch.
     public static let fallbackNotchSize = CGSize(width: 200, height: 32)
@@ -27,14 +28,15 @@ public struct IslandLayout: Equatable, Sendable {
         }
     }
 
-    /// The collapsed island: the notch widened by one ear on each side.
-    public var collapsedRect: CGRect {
-        notch.insetBy(dx: -Self.earWidth, dy: 0)
+    /// The collapsed island: exactly the notch, widened by one ear on each side
+    /// only while there is side content to show.
+    public func collapsedRect(showsSides: Bool) -> CGRect {
+        showsSides ? notch.insetBy(dx: -Self.earWidth, dy: 0) : notch
     }
 
     /// The expanded island, centered under the notch and aligned to the top of the screen.
     public var expandedRect: CGRect {
-        let width = max(Self.expandedSize.width, collapsedRect.width)
+        let width = max(Self.expandedSize.width, collapsedRect(showsSides: true).width)
         let height = max(Self.expandedSize.height, notch.height)
         return CGRect(x: notch.midX - width / 2, y: notch.maxY - height, width: width, height: height)
     }
@@ -43,7 +45,7 @@ public struct IslandLayout: Equatable, Sendable {
     public var panelFrame: CGRect { expandedRect }
 
     /// The area that keeps the island open (or opens it) while the cursor is inside.
-    public func hoverRect(isExpanded: Bool) -> CGRect {
-        isExpanded ? expandedRect : collapsedRect
+    public func hoverRect(isExpanded: Bool, showsSides: Bool) -> CGRect {
+        isExpanded ? expandedRect : collapsedRect(showsSides: showsSides)
     }
 }

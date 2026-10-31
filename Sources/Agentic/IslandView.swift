@@ -5,17 +5,25 @@ import SwiftUI
 struct IslandView: View {
     @Bindable var model: IslandModel
 
-    private var size: CGSize {
-        model.isExpanded ? model.layout.expandedRect.size : model.layout.collapsedRect.size
+    private var shoulderRadius: CGFloat {
+        model.isExpanded ? 14 : 6
     }
 
-    private var cornerRadius: CGFloat {
-        model.isExpanded ? 28 : 12
+    private var bottomRadius: CGFloat {
+        model.isExpanded ? 28 : 10
+    }
+
+    /// The island body plus the shoulders that blend into the menu bar.
+    private var size: CGSize {
+        let body = model.isExpanded
+            ? CGSize(width: model.layout.expandedRect.width - 2 * shoulderRadius, height: model.layout.expandedRect.height)
+            : model.layout.collapsedRect(showsSides: model.showsSides).size
+        return CGSize(width: body.width + 2 * shoulderRadius, height: body.height)
     }
 
     var body: some View {
         ZStack(alignment: .top) {
-            UnevenRoundedRectangle(bottomLeadingRadius: cornerRadius, bottomTrailingRadius: cornerRadius, style: .continuous)
+            NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
                 .fill(.black)
 
             if model.isExpanded {

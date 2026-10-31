@@ -41,7 +41,7 @@ final class IslandController {
     }
 
     private func updateHover() {
-        let isInside = model.layout.hoverRect(isExpanded: model.isExpanded).contains(NSEvent.mouseLocation)
+        let isInside = model.layout.hoverRect(isExpanded: model.isExpanded, showsSides: model.showsSides).contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !isInside
         if model.isExpanded != isInside {
             model.isExpanded = isInside
