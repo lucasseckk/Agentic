@@ -1,0 +1,93 @@
+# Bridge-Protokoll
+
+Agents sprechen mit Agentic über einen lokalen Unix-Socket. Normalerweise übernimmt das
+das CLI `agentic-bridge`; eigene Agents können den Socket auch direkt nutzen.
+
+- **Socket:** `~/Library/Application Support/Agentic/bridge.sock` (nur für den eigenen
+  Benutzer lesbar). Die Umgebungsvariable `AGENTIC_SOCKET` überschreibt den Pfad.
+- **Format:** pro Verbindung genau eine Nachricht als JSON-Objekt in einer Zeile,
+  abgeschlossen mit `\n`. Datumswerte im Format ISO 8601.
+- **Läuft die App nicht,** existiert der Socket nicht oder verweigert die Verbindung.
+  Der Agent fällt dann auf seinen normalen Terminal-Prompt zurück.
+
+## Session-Ereignisse
+
+Fire-and-forget: senden, Verbindung schließen.
+
+```json
+{"type":"event","event":{"session":{"agent":"claude","sessionID":"abc","cwd":"/Users/me/Developer/Agentic"},"kind":"toolStarted","detail":"Bash","date":"2026-10-31T18:00:00Z"}}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `session.agent` | `claude`, `codex` oder der Name eines eigenen Agents |
+| `session.sessionID` | eindeutig pro laufender Session |
+| `session.cwd` | Arbeitsverzeichnis; der letzte Ordner ist der Projektname |
+| `kind` | `started`, `promptSubmitted`, `toolStarted`, `stopped`, `ended` |
+| `detail` | optional, z. B. der Tool-Name bei `toolStarted` |
+
+## Anfragen
+
+Der Agent sendet eine Anfrage und hält die Verbindung offen, bis die App antwortet.
+
+```json
+{"type":"request","request":{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","session":{"agent":"claude","sessionID":"abc","cwd":"/Users/me/Developer/Agentic"},"title":"Bash","detail":"git push origin main","options":[],"date":"2026-10-31T18:00:00Z"}}
+```
+
+- `id` ist eine UUID, die der Agent selbst erzeugt.
+- `options` ist leer bei einer Berechtigungsanfrage. Bei einer Auswahlfrage stehen dort
+  die Antwortmöglichkeiten, die die Island als Buttons zeigt.
+
+Die App antwortet mit genau einer Zeile:
+
+```json
+{"requestID":"6F9619FF-8B86-D011-B42D-00C04FC964FF","decision":{"type":"allow"}}
+```
+
+| `decision` | Bedeutung |
+|---|---|
+| `{"type":"allow"}` | Ja |
+| `{"type":"deny"}` | Nein |
+| `{"type":"allowAlways"}` | Immer erlauben |
+| `{"type":"denyWithReason","reason":"…"}` | Nein mit Begründung, der Text geht an den Agent |
+| `{"type":"choose","index":0}` | gewählte Option einer Auswahlfrage |
+
+**Timeout:** Der Agent wartet höchstens 180 s und schließt dann die Verbindung. Die App
+zieht die Anfrage daraufhin zurück. Wie der Agent den Abbruch umsetzt (wie ESC im
+Terminal), regeln die Hook-Adapter (#6, #7).
+
+## agentic-bridge
+
+```sh
+agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT]
+agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT] \
+                       [--option TEXT]... [--timeout SECONDS]
+agentic-bridge send    [--timeout SECONDS] < nachricht.json
+```
+
+`request` und `send` geben die Entscheidung als JSON auf stdout aus, z. B.
+`{"type":"allow"}`.
+
+| Exit-Code | Bedeutung |
+|---|---|
+| 0 | gesendet bzw. beantwortet |
+| 2 | App läuft nicht → normalen Terminal-Prompt nutzen |
+| 3 | Timeout → Anfrage abbrechen |
+| 64 | falscher Aufruf |
+| 1 | sonstiger Fehler |
+
+### Beispiel: eigener Agent in der Shell
+
+```sh
+BRIDGE=/Applications/Agentic.app/Contents/MacOS/agentic-bridge
+SESSION=$$
+
+$BRIDGE event --agent my-agent --session $SESSION --cwd "$PWD" --kind started
+answer=$($BRIDGE request --agent my-agent --session $SESSION --cwd "$PWD" \
+  --title "Deploy" --detail "Produktion aktualisieren?")
+case $? in
+  0) echo "Antwort: $answer" ;;
+  2) read -p "Deploy? [y/N] " answer ;;   # App läuft nicht
+  3) echo "Keine Antwort, Abbruch"; exit 1 ;;
+esac
+```

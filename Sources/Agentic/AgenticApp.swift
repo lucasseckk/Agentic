@@ -26,10 +26,16 @@ struct AgenticApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var islandController: IslandController?
+    private var agentHub: AgentHub?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // No Dock icon, also when started via `swift run` without Info.plist.
         NSApp.setActivationPolicy(.accessory)
+        agentHub = AgentHub()
         islandController = IslandController()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        agentHub?.stop()
     }
 }
