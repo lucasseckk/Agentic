@@ -4,6 +4,8 @@ import Foundation
 public enum BridgeError: Error, Equatable {
     /// No app listens on the socket; the agent should fall back to its terminal prompt.
     case appNotRunning
+    /// Another app instance already listens on the socket.
+    case alreadyRunning
     case timedOut
     case connectionClosed
     case socketPathTooLong

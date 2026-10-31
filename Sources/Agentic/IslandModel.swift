@@ -1,16 +1,30 @@
 import AgenticCore
+import Foundation
 import Observation
 
 @MainActor
 @Observable
 final class IslandModel {
+    let hub: AgentHub
     var layout: IslandLayout
     var isExpanded = false
     /// True while the collapsed island shows content beside the notch (pill, wave, figure).
     var showsSides = false
     var selectedTab: IslandTab = .home
+    /// The request whose reason field is open; the island then stays open and takes
+    /// keyboard input until it is answered or closed.
+    var editingReasonFor: UUID? {
+        didSet {
+            if (editingReasonFor == nil) != (oldValue == nil) {
+                onKeyboardFocusChange?(editingReasonFor != nil)
+            }
+        }
+    }
 
-    init(layout: IslandLayout) {
+    @ObservationIgnored var onKeyboardFocusChange: ((Bool) -> Void)?
+
+    init(hub: AgentHub, layout: IslandLayout) {
+        self.hub = hub
         self.layout = layout
     }
 }

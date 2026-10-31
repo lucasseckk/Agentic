@@ -50,6 +50,16 @@ struct BridgeSocketTests {
         "/tmp/agentic-test-\(UUID().uuidString.prefix(8)).sock"
     }
 
+    @Test func secondServerOnLiveSocketFails() throws {
+        let path = temporarySocketPath()
+        let handlers = BridgeServer.Handlers(onEvent: { _ in }, onRequest: { _ in }, onWithdraw: { _ in })
+        let first = try BridgeServer(socketPath: path, handlers: handlers)
+        defer { first.stop() }
+        #expect(throws: BridgeError.alreadyRunning) {
+            try BridgeServer(socketPath: path, handlers: handlers)
+        }
+    }
+
     @Test func reportsAppNotRunning() {
         let client = BridgeClient(socketPath: temporarySocketPath())
         #expect(throws: BridgeError.appNotRunning) {

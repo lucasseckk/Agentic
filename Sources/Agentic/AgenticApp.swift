@@ -31,8 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // No Dock icon, also when started via `swift run` without Info.plist.
         NSApp.setActivationPolicy(.accessory)
-        agentHub = AgentHub()
-        islandController = IslandController()
+        let hub = AgentHub()
+        agentHub = hub
+        islandController = IslandController(hub: hub)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
