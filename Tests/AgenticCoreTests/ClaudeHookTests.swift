@@ -1,0 +1,231 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import AgenticCore
+
+/// Runs the hook adapter against a real bridge server that answers with a fixed decision.
+@Suite(.serialized)
+struct ClaudeHookTests {
+    let path = "/tmp/agentic-hook-\(UUID().uuidString.prefix(8)).sock"
+
+    /// Starts a server that answers every request with `decision` (nil: never answers)
+    /// and records what it received.
+    func withServer(
+        answering decision: @escaping @Sendable (PermissionRequest) -> PermissionDecision?,
+        _ body: (BridgeClient, borrowing Mutex<[BridgeMessage]>) throws -> Void
+    ) throws {
+        let received = Mutex<[BridgeMessage]>([])
+        let serverBox = Mutex<BridgeServer?>(nil)
+        let server = try BridgeServer(socketPath: path, handlers: .init(
+            onEvent: { event in received.withLock { $0.append(.event(event)) } },
+            onRequest: { request in
+                received.withLock { $0.append(.request(request)) }
+                if let answer = decision(request) {
+                    serverBox.withLock { $0?.respond(to: request.id, with: answer) }
+                }
+            },
+            onWithdraw: { _ in }
+        ))
+        serverBox.withLock { $0 = server }
+        defer { server.stop() }
+        try body(BridgeClient(socketPath: path), received)
+    }
+
+    func hookInput(_ event: String, tool: String? = nil, input: [String: Any]? = nil, extra: [String: Any] = [:]) throws -> Data {
+        var object: [String: Any] = ["hook_event_name": event, "session_id": "abc", "cwd": "/Users/me/Developer/Agentic"]
+        object["tool_name"] = tool
+        object["tool_input"] = input
+        object.merge(extra) { $1 }
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    func hookOutput(_ output: Data?) throws -> [String: Any] {
+        let data = try #require(output)
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return try #require(object?["hookSpecificOutput"] as? [String: Any])
+    }
+
+    func decision(in output: Data?) throws -> [String: Any] {
+        try #require(hookOutput(output)["decision"] as? [String: Any])
+    }
+
+    @Test func allowsPermission() throws {
+        try withServer(answering: { _ in .allow }) { client, received in
+            let output = ClaudeHook.handle(try hookInput("PermissionRequest", tool: "Bash", input: ["command": "git push"]), client: client, timeout: 5)
+            let behavior = try decision(in: output)["behavior"] as? String
+            #expect(behavior == "allow")
+            guard case .request(let request) = received.withLock({ $0.last }) else {
+                Issue.record("expected a request")
+                return
+            }
+            #expect(request.title == "Bash")
+            #expect(request.detail == "git push")
+            #expect(request.session == SessionInfo(agent: "claude", sessionID: "abc", cwd: "/Users/me/Developer/Agentic"))
+        }
+    }
+
+    @Test func deniesWithReason() throws {
+        try withServer(answering: { _ in .denyWithReason("Erst Tests laufen lassen") }) { client, _ in
+            let output = ClaudeHook.handle(try hookInput("PermissionRequest", tool: "Bash", input: ["command": "git push"]), client: client, timeout: 5)
+            let decision = try decision(in: output)
+            #expect(decision["behavior"] as? String == "deny")
+            #expect(decision["message"] as? String == "Erst Tests laufen lassen")
+            #expect(decision["interrupt"] == nil)
+        }
+    }
+
+    @Test func allowAlwaysUsesClaudeSuggestions() throws {
+        let suggestion: [String: Any] = [
+            "type": "addRules", "rules": [["toolName": "Bash", "ruleContent": "npm test"]], "behavior": "allow", "destination": "localSettings",
+        ]
+        try withServer(answering: { _ in .allowAlways }) { client, _ in
+            let input = try hookInput("PermissionRequest", tool: "Bash", input: ["command": "npm test"], extra: ["permission_suggestions": [suggestion]])
+            let updates = try #require(decision(in: ClaudeHook.handle(input, client: client, timeout: 5))["updatedPermissions"] as? [[String: Any]])
+            #expect(updates.first?["destination"] as? String == "localSettings")
+        }
+    }
+
+    @Test func allowAlwaysFallsBackToToolForSession() throws {
+        try withServer(answering: { _ in .allowAlways }) { client, _ in
+            let output = ClaudeHook.handle(try hookInput("PermissionRequest", tool: "WebFetch", input: ["url": "https://example.com"]), client: client, timeout: 5)
+            let updates = try #require(decision(in: output)["updatedPermissions"] as? [[String: Any]])
+            #expect(updates.first?["destination"] as? String == "session")
+        }
+    }
+
+    @Test func timeoutInterruptsClaude() throws {
+        try withServer(answering: { _ in nil }) { client, _ in
+            let output = ClaudeHook.handle(try hookInput("PermissionRequest", tool: "Bash", input: ["command": "ls"]), client: client, timeout: 0.2)
+            let decision = try decision(in: output)
+            #expect(decision["behavior"] as? String == "deny")
+            #expect(decision["interrupt"] as? Bool == true)
+        }
+    }
+
+    @Test func withoutAppClaudeShowsItsOwnPrompt() throws {
+        let client = BridgeClient(socketPath: path)
+        #expect(ClaudeHook.handle(try hookInput("PermissionRequest", tool: "Bash", input: ["command": "ls"]), client: client, timeout: 5) == nil)
+        #expect(ClaudeHook.handle(try hookInput("SessionStart"), client: client, timeout: 5) == nil)
+    }
+
+    @Test func reportsSessionEvents() throws {
+        try withServer(answering: { _ in nil }) { client, received in
+            for event in ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd", "Notification"] {
+                let input = try hookInput(event)
+                #expect(ClaudeHook.handle(input, client: client, timeout: 5) == nil)
+            }
+            let toolInput = try hookInput("PreToolUse", tool: "Read", input: ["file_path": "/a"])
+            #expect(ClaudeHook.handle(toolInput, client: client, timeout: 5) == nil)
+            // Events arrive asynchronously on the server's connection threads.
+            let deadline = Date.now.addingTimeInterval(2)
+            while received.withLock({ $0.count }) < 5, Date.now < deadline { usleep(10_000) }
+            let kinds = received.withLock { messages in
+                messages.compactMap { message -> SessionEvent.Kind? in
+                    if case .event(let event) = message { event.kind } else { nil }
+                }
+            }
+            #expect(Set(kinds) == [.started, .promptSubmitted, .stopped, .ended, .toolStarted])
+        }
+    }
+
+    @Test func answersQuestionsWithChosenOption() throws {
+        let question: [String: Any] = [
+            "question": "Welches Framework?", "header": "Framework", "multiSelect": false,
+            "options": [["label": "SwiftUI", "description": ""], ["label": "AppKit", "description": ""]],
+        ]
+        try withServer(answering: { $0.options.isEmpty ? nil : .choose(1) }) { client, received in
+            let output = ClaudeHook.handle(try hookInput("PreToolUse", tool: "AskUserQuestion", input: ["questions": [question]]), client: client, timeout: 5)
+            let specific = try hookOutput(output)
+            #expect(specific["permissionDecision"] as? String == "allow")
+            let updatedInput = try #require(specific["updatedInput"] as? [String: Any])
+            #expect(updatedInput["answers"] as? [String: String] == ["Welches Framework?": "AppKit"])
+            #expect((updatedInput["questions"] as? [Any])?.count == 1)
+
+            let request = received.withLock { messages in
+                messages.compactMap { message -> PermissionRequest? in
+                    if case .request(let request) = message { request } else { nil }
+                }.first
+            }
+            #expect(request?.options == ["SwiftUI", "AppKit"])
+        }
+    }
+
+    @Test func leavesMultiSelectQuestionsToTerminal() throws {
+        let question: [String: Any] = [
+            "question": "Welche?", "header": "Auswahl", "multiSelect": true, "options": [["label": "A"], ["label": "B"]],
+        ]
+        try withServer(answering: { _ in .choose(0) }) { client, _ in
+            let input = try hookInput("PreToolUse", tool: "AskUserQuestion", input: ["questions": [question]])
+            #expect(ClaudeHook.handle(input, client: client, timeout: 5) == nil)
+        }
+    }
+
+    @Test func summaryPrefersCommandOverOtherFields() {
+        #expect(ClaudeHook.summary(of: ["command": "ls", "description": "List"]) == "ls")
+        #expect(ClaudeHook.summary(of: ["file_path": "/a.swift", "content": "x"]) == "/a.swift")
+        #expect(ClaudeHook.summary(of: [:]) == nil)
+    }
+}
+
+struct ClaudeHookInstallerTests {
+    let bridge = "/Applications/Agentic.app/Contents/MacOS/agentic-bridge"
+
+    func hooks(in data: Data) throws -> [String: [[String: Any]]] {
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return try #require(object?["hooks"] as? [String: [[String: Any]]])
+    }
+
+    @Test func installsIntoEmptySettings() throws {
+        let data = try ClaudeHookInstaller.install(into: nil, bridgePath: bridge)
+        #expect(ClaudeHookInstaller.isInstalled(in: data))
+        let permission = try #require(hooks(in: data)["PermissionRequest"]?.first)
+        let handler = try #require((permission["hooks"] as? [[String: Any]])?.first)
+        #expect(handler["command"] as? String == "'\(bridge)' claude-hook")
+        #expect(handler["timeout"] as? Int == 200)
+    }
+
+    @Test func keepsOtherSettingsAndHooks() throws {
+        let existing = """
+            {"theme":"dark","hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"my-guard.sh"}]}]}}
+            """
+        let data = try ClaudeHookInstaller.install(into: Data(existing.utf8), bridgePath: bridge)
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        #expect(object?["theme"] as? String == "dark")
+        let preToolUse = try #require(hooks(in: data)["PreToolUse"])
+        #expect(preToolUse.count == 2)
+        #expect(preToolUse.first?["matcher"] as? String == "Bash")
+    }
+
+    @Test func reinstallReplacesInsteadOfDuplicating() throws {
+        let first = try ClaudeHookInstaller.install(into: nil, bridgePath: "/old/agentic-bridge")
+        let second = try ClaudeHookInstaller.install(into: first, bridgePath: bridge)
+        let groups = try #require(hooks(in: second)["PermissionRequest"])
+        #expect(groups.count == 1)
+        let handler = try #require((groups.first?["hooks"] as? [[String: Any]])?.first)
+        #expect(handler["command"] as? String == "'\(bridge)' claude-hook")
+    }
+
+    @Test func uninstallRemovesOnlyAgenticHooks() throws {
+        let existing = """
+            {"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say fertig"}]}]}}
+            """
+        let installed = try ClaudeHookInstaller.install(into: Data(existing.utf8), bridgePath: bridge)
+        let removed = try ClaudeHookInstaller.uninstall(from: installed)
+        #expect(!ClaudeHookInstaller.isInstalled(in: removed))
+        let remaining = try hooks(in: removed)
+        #expect(Array(remaining.keys) == ["Stop"])
+        #expect(remaining["Stop"]?.count == 1)
+    }
+
+    @Test func uninstallDropsEmptyHooksKey() throws {
+        let installed = try ClaudeHookInstaller.install(into: Data("{\"theme\":\"dark\"}".utf8), bridgePath: bridge)
+        let removed = try ClaudeHookInstaller.uninstall(from: installed)
+        let object = try JSONSerialization.jsonObject(with: removed) as? [String: Any]
+        #expect(object?["hooks"] == nil)
+        #expect(object?["theme"] as? String == "dark")
+    }
+
+    @Test func quotesPathsWithSpaces() {
+        #expect(ClaudeHookInstaller.command(bridgePath: "/My Apps/agentic-bridge") == "'/My Apps/agentic-bridge' claude-hook")
+    }
+}

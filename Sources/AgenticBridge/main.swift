@@ -10,6 +10,7 @@ let usage = """
       agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT]
                              [--option TEXT]... [--timeout SECONDS]
       agentic-bridge send    [--timeout SECONDS]   (reads one protocol message from stdin)
+      agentic-bridge claude-hook [--timeout SECONDS]   (Claude Code hook, JSON on stdin)
 
     KIND: started, promptSubmitted, toolStarted, stopped, ended
     `request` and `send` print the decision as JSON to stdout.
@@ -91,6 +92,14 @@ func run(_ arguments: [String]) throws {
         switch try BridgeCoding.decode(BridgeMessage.self, from: input) {
         case .event(let event): try client.send(event)
         case .request(let request): try printDecision(client.ask(request, timeout: options.timeout()))
+        }
+
+    case "claude-hook":
+        // Must never fail the hook; problems fall back to Claude Code's own prompt.
+        let options = try Options(arguments.dropFirst())
+        let input = FileHandle.standardInput.readDataToEndOfFile()
+        if let output = ClaudeHook.handle(input, client: client, timeout: try options.timeout()) {
+            FileHandle.standardOutput.write(output + Data("\n".utf8))
         }
 
     case "-h", "--help", "help":
