@@ -6,11 +6,11 @@ struct IslandView: View {
     @Bindable var model: IslandModel
 
     private var shoulderRadius: CGFloat {
-        model.isExpanded ? 14 : 6
+        model.isExpanded ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius
     }
 
     private var bottomRadius: CGFloat {
-        model.isExpanded ? 28 : 10
+        model.isExpanded ? Theme.Metrics.expandedBottomRadius : Theme.Metrics.collapsedBottomRadius
     }
 
     /// The island body plus the shoulders that blend into the menu bar.
@@ -24,7 +24,7 @@ struct IslandView: View {
     var body: some View {
         ZStack(alignment: .top) {
             NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
-                .fill(.black)
+                .fill(Theme.Colors.background)
 
             if model.isExpanded {
                 expandedContent
@@ -35,7 +35,7 @@ struct IslandView: View {
         }
         .frame(width: size.width, height: size.height)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(duration: 0.35, bounce: 0.2), value: model.isExpanded)
+        .animation(Theme.Animations.island, value: model.isExpanded)
         .preferredColorScheme(.dark)
     }
 
