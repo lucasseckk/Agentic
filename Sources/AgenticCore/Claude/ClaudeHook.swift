@@ -1,0 +1,143 @@
+import Foundation
+
+/// Translates Claude Code hook calls (JSON on stdin) into bridge messages and the
+/// app's answers back into hook output. Never fails the hook: without the app,
+/// Claude Code simply shows its normal terminal prompt.
+public enum ClaudeHook {
+    public static let agent = "claude"
+
+    /// Returns the JSON to print on stdout, or nil to let Claude Code continue normally.
+    public static func handle(_ input: Data, client: BridgeClient, timeout: TimeInterval) -> Data? {
+        guard let hook = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
+              let eventName = hook["hook_event_name"] as? String,
+              let sessionID = hook["session_id"] as? String
+        else { return nil }
+        let session = SessionInfo(agent: agent, sessionID: sessionID, cwd: hook["cwd"] as? String ?? "")
+        let toolName = hook["tool_name"] as? String ?? ""
+        let toolInput = hook["tool_input"] as? [String: Any] ?? [:]
+
+        switch eventName {
+        case "SessionStart":
+            report(.started, session: session, client: client)
+        case "UserPromptSubmit":
+            report(.promptSubmitted, session: session, client: client)
+        case "Stop":
+            report(.stopped, session: session, client: client)
+        case "SessionEnd":
+            report(.ended, session: session, client: client)
+        case "PreToolUse":
+            report(.toolStarted, detail: toolName, session: session, client: client)
+            if toolName == "AskUserQuestion" {
+                return askQuestions(toolInput, session: session, client: client, timeout: timeout)
+            }
+        case "PermissionRequest":
+            return askPermission(hook, toolName: toolName, toolInput: toolInput, session: session, client: client, timeout: timeout)
+        default:
+            break
+        }
+        return nil
+    }
+
+    private static func report(_ kind: SessionEvent.Kind, detail: String? = nil, session: SessionInfo, client: BridgeClient) {
+        try? client.send(SessionEvent(session: session, kind: kind, detail: detail))
+    }
+
+    // MARK: Permission requests
+
+    private static func askPermission(
+        _ hook: [String: Any], toolName: String, toolInput: [String: Any],
+        session: SessionInfo, client: BridgeClient, timeout: TimeInterval
+    ) -> Data? {
+        let request = PermissionRequest(session: session, title: toolName, detail: summary(of: toolInput))
+        let decision: [String: Any]
+        do {
+            switch try client.ask(request, timeout: timeout) {
+            case .allow:
+                decision = ["behavior": "allow"]
+            case .allowAlways:
+                // Claude Code's own "don't ask again" suggestion, else the whole tool for this session.
+                let suggestions = hook["permission_suggestions"] as? [Any] ?? []
+                let fallback: [Any] = [[
+                    "type": "addRules", "rules": [["toolName": toolName]], "behavior": "allow", "destination": "session",
+                ]]
+                decision = ["behavior": "allow", "updatedPermissions": suggestions.isEmpty ? fallback : suggestions]
+            case .denyWithReason(let reason):
+                decision = ["behavior": "deny", "message": reason]
+            case .deny, .choose:
+                decision = ["behavior": "deny", "message": "Vom Nutzer in Agentic abgelehnt."]
+            }
+        } catch BridgeError.timedOut {
+            // Like pressing ESC: the tool does not run and Claude stops.
+            decision = ["behavior": "deny", "message": "Keine Antwort in Agentic, Anfrage abgebrochen.", "interrupt": true]
+        } catch {
+            return nil
+        }
+        return json(["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]])
+    }
+
+    /// The part of the tool input the user needs to decide, e.g. the shell command.
+    static func summary(of toolInput: [String: Any]) -> String? {
+        for key in ["command", "file_path", "url", "pattern", "description", "prompt"] {
+            if let value = toolInput[key] as? String, !value.isEmpty {
+                return value
+            }
+        }
+        guard !toolInput.isEmpty, let data = json(toolInput) else { return nil }
+        return String(decoding: data.prefix(300), as: UTF8.self)
+    }
+
+    // MARK: Questions (AskUserQuestion)
+
+    /// Asks each question in the island and answers the tool directly. Multi-select
+    /// questions stay in the terminal.
+    private static func askQuestions(
+        _ toolInput: [String: Any], session: SessionInfo, client: BridgeClient, timeout: TimeInterval
+    ) -> Data? {
+        guard let questions = toolInput["questions"] as? [[String: Any]], !questions.isEmpty,
+              !questions.contains(where: { $0["multiSelect"] as? Bool == true })
+        else { return nil }
+
+        var answers: [String: String] = [:]
+        for question in questions {
+            guard let text = question["question"] as? String,
+                  let labels = (question["options"] as? [[String: Any]])?.compactMap({ $0["label"] as? String }),
+                  !labels.isEmpty
+            else { return nil }
+            let request = PermissionRequest(
+                session: session, title: question["header"] as? String ?? "Frage", detail: text, options: labels
+            )
+            do {
+                switch try client.ask(request, timeout: timeout) {
+                case .choose(let index) where labels.indices.contains(index):
+                    answers[text] = labels[index]
+                case .denyWithReason(let reason):
+                    return preToolUseDenial(reason)
+                case .deny:
+                    return preToolUseDenial("Der Nutzer hat die Frage in Agentic abgelehnt.")
+                default:
+                    return nil
+                }
+            } catch BridgeError.timedOut {
+                return json(["continue": false, "stopReason": "Keine Antwort in Agentic, Frage abgebrochen."])
+            } catch {
+                return nil
+            }
+        }
+
+        var updatedInput = toolInput
+        updatedInput["answers"] = answers
+        return json(["hookSpecificOutput": [
+            "hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": updatedInput,
+        ]])
+    }
+
+    private static func preToolUseDenial(_ reason: String) -> Data? {
+        json(["hookSpecificOutput": [
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason,
+        ]])
+    }
+
+    private static func json(_ object: Any) -> Data? {
+        try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+}
