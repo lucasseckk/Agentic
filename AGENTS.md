@@ -21,6 +21,11 @@ an der Notch und lassen sich dort beantworten, ohne den laufenden Workspace zu v
 - Swift Package mit App-Bundle-Skript statt Xcode-Projekt (siehe `README.md`, sobald vorhanden).
 - App läuft als Menüleisten-App ohne Dock-Icon.
 
+## Design
+
+Farben, Typografie, Maße und Aufbau aller Views: [docs/design.md](docs/design.md).
+Neue Views halten sich daran und nutzen die gemeinsamen Theme-Konstanten.
+
 ## Verhalten der Island
 
 ### Eingeklappt (Größe der Notch)
@@ -46,8 +51,9 @@ an der Notch und lassen sich dort beantworten, ohne den laufenden Workspace zu v
   oben, einzeln beantwortbar. Klick auf eine Session holt das Fenster in Apple Terminal
   nach vorne.
 - **Home**: Musik (Spotify und Apple Music, Quelle „Automatisch“ / nur Spotify / nur
-  Apple Music) mit Play/Pause/Vor/Zurück; Kalendertermine von heute und morgen über
-  EventKit, Kalender auswählbar. Oben rechts ein Zahnrad, das die Einstellungen öffnet.
+  Apple Music) mit Play/Pause/Vor/Zurück; Kalender über EventKit mit wischbarer
+  Tagesleiste (Termine des gewählten Tags, „Heute“-Button), Kalender auswählbar.
+  Oben rechts ein Zahnrad, das die Einstellungen öffnet.
 
 ## Berechtigungsanfragen
 
