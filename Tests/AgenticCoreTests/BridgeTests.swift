@@ -1,0 +1,108 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import AgenticCore
+
+struct BridgeCodingTests {
+    let session = SessionInfo(agent: "claude", sessionID: "s1", cwd: "/Users/me/Developer/Agentic")
+
+    @Test(arguments: [
+        PermissionDecision.allow, .deny, .allowAlways, .denyWithReason("Bitte nicht pushen"), .choose(2),
+    ])
+    func decisionRoundTrip(decision: PermissionDecision) throws {
+        let data = try BridgeCoding.encode(decision)
+        #expect(try BridgeCoding.decode(PermissionDecision.self, from: data) == decision)
+    }
+
+    @Test func messageRoundTrip() throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let messages: [BridgeMessage] = [
+            .event(SessionEvent(session: session, kind: .toolStarted, detail: "Bash", date: date)),
+            .request(PermissionRequest(session: session, title: "Bash", detail: "git push", options: ["A", "B"], date: date)),
+        ]
+        for message in messages {
+            let data = try BridgeCoding.encode(message)
+            #expect(!data.contains(0x0A), "a message must fit on one line")
+            #expect(try BridgeCoding.decode(BridgeMessage.self, from: data) == message)
+        }
+    }
+
+    @Test func decodesDocumentedRequest() throws {
+        let json = """
+            {"type":"request","request":{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","session":{"agent":"my-agent","sessionID":"42","cwd":"/tmp"},"title":"Deploy","options":[],"date":"2026-10-31T18:00:00Z"}}
+            """
+        guard case .request(let request) = try BridgeCoding.decode(BridgeMessage.self, from: Data(json.utf8)) else {
+            Issue.record("expected a request")
+            return
+        }
+        #expect(request.session.agent == "my-agent")
+        #expect(request.detail == nil)
+    }
+}
+
+/// Runs real sockets in a temporary directory; serialized because each test starts a server.
+@Suite(.serialized)
+struct BridgeSocketTests {
+    let session = SessionInfo(agent: "codex", sessionID: "s2", cwd: "/tmp")
+
+    /// Short path: Unix socket paths are limited to 104 bytes.
+    func temporarySocketPath() -> String {
+        "/tmp/agentic-test-\(UUID().uuidString.prefix(8)).sock"
+    }
+
+    @Test func reportsAppNotRunning() {
+        let client = BridgeClient(socketPath: temporarySocketPath())
+        #expect(throws: BridgeError.appNotRunning) {
+            try client.send(SessionEvent(session: session, kind: .started))
+        }
+    }
+
+    @Test func deliversEvents() async throws {
+        let path = temporarySocketPath()
+        let (events, continuation) = AsyncStream.makeStream(of: SessionEvent.self)
+        let server = try BridgeServer(socketPath: path, handlers: .init(
+            onEvent: { continuation.yield($0) }, onRequest: { _ in }, onWithdraw: { _ in }
+        ))
+        defer { server.stop() }
+
+        let event = SessionEvent(session: session, kind: .promptSubmitted, date: Date(timeIntervalSince1970: 0))
+        try BridgeClient(socketPath: path).send(event)
+        var iterator = events.makeAsyncIterator()
+        #expect(await iterator.next() == event)
+    }
+
+    @Test func answersRequests() throws {
+        let path = temporarySocketPath()
+        let serverBox = Mutex<BridgeServer?>(nil)
+        let server = try BridgeServer(socketPath: path, handlers: .init(
+            onEvent: { _ in },
+            onRequest: { request in serverBox.withLock { $0?.respond(to: request.id, with: .denyWithReason("nein")) } },
+            onWithdraw: { _ in }
+        ))
+        serverBox.withLock { $0 = server }
+        defer { server.stop() }
+
+        let request = PermissionRequest(session: session, title: "Bash", detail: "rm -rf build")
+        let decision = try BridgeClient(socketPath: path).ask(request, timeout: 5)
+        #expect(decision == .denyWithReason("nein"))
+    }
+
+    @Test func timeoutWithdrawsRequest() async throws {
+        let path = temporarySocketPath()
+        let (withdrawn, continuation) = AsyncStream.makeStream(of: UUID.self)
+        let server = try BridgeServer(socketPath: path, handlers: .init(
+            onEvent: { _ in }, onRequest: { _ in }, onWithdraw: { continuation.yield($0) }
+        ))
+        defer { server.stop() }
+
+        let request = PermissionRequest(session: session, title: "Bash")
+        #expect(throws: BridgeError.timedOut) {
+            try BridgeClient(socketPath: path).ask(request, timeout: 0.2)
+        }
+        var iterator = withdrawn.makeAsyncIterator()
+        #expect(await iterator.next() == request.id)
+
+        // A late answer to a withdrawn request is ignored.
+        server.respond(to: request.id, with: .allow)
+    }
+}

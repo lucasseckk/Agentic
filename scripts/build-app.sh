@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Baut build/Agentic.app aus dem Swift Package (Standard: release, alternativ: debug).
+# Baut build/Agentic.app samt agentic-bridge (Standard: release, alternativ: debug).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${1:-release}"
-# Build outside the repo: iCloud adds Finder attributes inside Documents, which breaks codesign.
-SCRATCH="${AGENTIC_SCRATCH:-$HOME/Library/Caches/Agentic-build/$(basename "$PWD")}"
-swift build -c "$CONFIG" --product Agentic --scratch-path "$SCRATCH"
-BIN="$(swift build -c "$CONFIG" --scratch-path "$SCRATCH" --show-bin-path)/Agentic"
+swift build -c "$CONFIG" --product Agentic
+swift build -c "$CONFIG" --product agentic-bridge
+BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 
-APP="$SCRATCH/Agentic.app"
+APP="build/Agentic.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp "$BIN" "$APP/Contents/MacOS/Agentic"
+cp "$BIN_DIR/Agentic" "$BIN_DIR/agentic-bridge" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP" >/dev/null
 

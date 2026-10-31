@@ -6,11 +6,13 @@ let package = Package(
     platforms: [.macOS(.v26)],
     products: [
         .executable(name: "Agentic", targets: ["Agentic"]),
+        .executable(name: "agentic-bridge", targets: ["AgenticBridge"]),
         .library(name: "AgenticCore", targets: ["AgenticCore"]),
     ],
     targets: [
         .target(name: "AgenticCore"),
         .executableTarget(name: "Agentic", dependencies: ["AgenticCore"]),
+        .executableTarget(name: "AgenticBridge", dependencies: ["AgenticCore"]),
         .testTarget(name: "AgenticCoreTests", dependencies: ["AgenticCore"]),
     ]
 )
