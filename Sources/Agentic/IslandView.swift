@@ -86,7 +86,7 @@ private struct TabPlaceholder: View {
                 AgentTabView(agent: agent)
             }
         case .home:
-            ContentUnavailableView("Home", systemImage: "music.note", description: Text("Hier erscheinen bald Musik und Termine."))
+            HomeView()
         }
     }
 }
