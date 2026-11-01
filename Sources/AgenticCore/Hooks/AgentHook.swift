@@ -1,18 +1,41 @@
 import Foundation
 
-/// Translates Claude Code hook calls (JSON on stdin) into bridge messages and the
-/// app's answers back into hook output. Never fails the hook: without the app,
-/// Claude Code simply shows its normal terminal prompt.
-public enum ClaudeHook {
-    public static let agent = "claude"
+/// The hook flavour of an agent. Claude Code and Codex share the hook format but
+/// differ in what a hook may answer.
+public enum HookDialect: String, CaseIterable, Sendable {
+    case claude
+    case codex
 
-    /// Returns the JSON to print on stdout, or nil to let Claude Code continue normally.
-    public static func handle(_ input: Data, client: BridgeClient, timeout: TimeInterval) -> Data? {
+    /// Agent name in bridge messages.
+    public var agent: String { rawValue }
+
+    /// The `agentic-bridge` subcommand the hooks call.
+    public var subcommand: String { "\(rawValue)-hook" }
+
+    /// Claude can stop the agent like ESC; Codex reserves `interrupt` and fails closed.
+    var supportsInterrupt: Bool { self == .claude }
+
+    /// Claude accepts `updatedPermissions` for "always allow"; Codex has no equivalent.
+    var supportsPermissionUpdates: Bool { self == .claude }
+
+    /// Claude's AskUserQuestion tool can be answered from a PreToolUse hook.
+    var answersQuestions: Bool { self == .claude }
+
+    /// Claude runs `async` hooks in the background; Codex hooks always block briefly.
+    var supportsAsyncHooks: Bool { self == .claude }
+}
+
+/// Translates agent hook calls (JSON on stdin) into bridge messages and the app's
+/// answers back into hook output. Never fails the hook: without the app, the agent
+/// simply shows its normal terminal prompt.
+public enum AgentHook {
+    /// Returns the JSON to print on stdout, or nil to let the agent continue normally.
+    public static func handle(_ input: Data, dialect: HookDialect, client: BridgeClient, timeout: TimeInterval) -> Data? {
         guard let hook = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
               let eventName = hook["hook_event_name"] as? String,
               let sessionID = hook["session_id"] as? String
         else { return nil }
-        let session = SessionInfo(agent: agent, sessionID: sessionID, cwd: hook["cwd"] as? String ?? "", tty: ControllingTerminal.path)
+        let session = SessionInfo(agent: dialect.agent, sessionID: sessionID, cwd: hook["cwd"] as? String ?? "", tty: ControllingTerminal.path)
         let toolName = hook["tool_name"] as? String ?? ""
         let toolInput = hook["tool_input"] as? [String: Any] ?? [:]
 
@@ -27,11 +50,11 @@ public enum ClaudeHook {
             report(.ended, session: session, client: client)
         case "PreToolUse":
             report(.toolStarted, detail: toolName, session: session, client: client)
-            if toolName == "AskUserQuestion" {
+            if dialect.answersQuestions, toolName == "AskUserQuestion" {
                 return askQuestions(toolInput, session: session, client: client, timeout: timeout)
             }
         case "PermissionRequest":
-            return askPermission(hook, toolName: toolName, toolInput: toolInput, session: session, client: client, timeout: timeout)
+            return askPermission(hook, dialect: dialect, toolName: toolName, toolInput: toolInput, session: session, client: client, timeout: timeout)
         default:
             break
         }
@@ -45,7 +68,7 @@ public enum ClaudeHook {
     // MARK: Permission requests
 
     private static func askPermission(
-        _ hook: [String: Any], toolName: String, toolInput: [String: Any],
+        _ hook: [String: Any], dialect: HookDialect, toolName: String, toolInput: [String: Any],
         session: SessionInfo, client: BridgeClient, timeout: TimeInterval
     ) -> Data? {
         let request = PermissionRequest(session: session, title: toolName, detail: summary(of: toolInput))
@@ -53,6 +76,8 @@ public enum ClaudeHook {
         do {
             switch try client.ask(request, timeout: timeout) {
             case .allow:
+                decision = ["behavior": "allow"]
+            case .allowAlways where !dialect.supportsPermissionUpdates:
                 decision = ["behavior": "allow"]
             case .allowAlways:
                 // Claude Code's own "don't ask again" suggestion, else the whole tool for this session.
@@ -66,9 +91,15 @@ public enum ClaudeHook {
             case .deny, .choose:
                 decision = ["behavior": "deny", "message": "Vom Nutzer in Agentic abgelehnt."]
             }
-        } catch BridgeError.timedOut {
+        } catch BridgeError.timedOut where dialect.supportsInterrupt {
             // Like pressing ESC: the tool does not run and Claude stops.
             decision = ["behavior": "deny", "message": "Keine Antwort in Agentic, Anfrage abgebrochen.", "interrupt": true]
+        } catch BridgeError.timedOut {
+            // Without interrupt the closest to ESC is a denial that tells the agent to stop.
+            decision = [
+                "behavior": "deny",
+                "message": "Keine Antwort in Agentic, Anfrage abgebrochen. Führe den Befehl nicht aus, halte an und warte auf den Nutzer.",
+            ]
         } catch {
             return nil
         }

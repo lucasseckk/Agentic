@@ -11,6 +11,7 @@ let usage = """
                              [--option TEXT]... [--timeout SECONDS]
       agentic-bridge send    [--timeout SECONDS]   (reads one protocol message from stdin)
       agentic-bridge claude-hook [--timeout SECONDS]   (Claude Code hook, JSON on stdin)
+      agentic-bridge codex-hook  [--timeout SECONDS]   (Codex hook, JSON on stdin)
 
     KIND: started, promptSubmitted, toolStarted, stopped, ended
     --tty defaults to the controlling terminal of the bridge process.
@@ -98,11 +99,12 @@ func run(_ arguments: [String]) throws {
         case .request(let request): try printDecision(client.ask(request, timeout: options.timeout()))
         }
 
-    case "claude-hook":
-        // Must never fail the hook; problems fall back to Claude Code's own prompt.
+    case let command where HookDialect.allCases.contains { $0.subcommand == command }:
+        // Must never fail the hook; problems fall back to the agent's own prompt.
+        let dialect = HookDialect.allCases.first { $0.subcommand == command }!
         let options = try Options(arguments.dropFirst())
         let input = FileHandle.standardInput.readDataToEndOfFile()
-        if let output = ClaudeHook.handle(input, client: client, timeout: try options.timeout()) {
+        if let output = AgentHook.handle(input, dialect: dialect, client: client, timeout: try options.timeout()) {
             FileHandle.standardOutput.write(output + Data("\n".utf8))
         }
 

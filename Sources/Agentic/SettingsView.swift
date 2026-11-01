@@ -1,10 +1,12 @@
+import AgenticCore
 import SwiftUI
 
 /// Settings window. Only the hook setup exists so far; the full window follows in #13.
 struct SettingsView: View {
     var body: some View {
         Form {
-            ClaudeHookSection()
+            HookSection(dialect: .claude)
+            HookSection(dialect: .codex)
         }
         .formStyle(.grouped)
         .frame(width: 480)
@@ -12,9 +14,13 @@ struct SettingsView: View {
     }
 }
 
-private struct ClaudeHookSection: View {
-    @State private var setup = ClaudeHookSetup()
+private struct HookSection: View {
+    @State private var setup: HookSetup
     @State private var pendingChange: PendingChange?
+
+    init(dialect: HookDialect) {
+        _setup = State(initialValue: HookSetup(dialect: dialect))
+    }
 
     private enum PendingChange: Identifiable {
         case install, uninstall
@@ -22,7 +28,7 @@ private struct ClaudeHookSection: View {
     }
 
     var body: some View {
-        Section("Claude Code") {
+        Section(setup.dialect == .claude ? "Claude Code" : "Codex") {
             LabeledContent("Hooks") {
                 Text(setup.isInstalled ? "eingerichtet" : "nicht eingerichtet")
                     .foregroundStyle(setup.isInstalled ? .green : .secondary)
@@ -32,6 +38,11 @@ private struct ClaudeHookSection: View {
                 if setup.isInstalled {
                     Button("Hooks entfernen …", role: .destructive) { pendingChange = .uninstall }
                 }
+            }
+            if setup.dialect == .codex {
+                Text("Codex führt neue Hooks erst aus, wenn du ihnen vertraust: nach dem Einrichten in Codex /hooks öffnen und die Agentic-Hooks bestätigen. „Immer erlauben“ erlaubt bei Codex nur einmal, und bei Zeitüberschreitung lehnt Agentic ab, statt Codex hart abzubrechen.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             if let backup = setup.lastBackupURL {
                 Text("Backup: \(backup.path)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

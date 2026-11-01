@@ -64,7 +64,14 @@ agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEX
 agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT] \
                        [--option TEXT]... [--timeout SECONDS]
 agentic-bridge send    [--timeout SECONDS] < nachricht.json
+agentic-bridge claude-hook | codex-hook        # Hook-Adapter, JSON des Agents auf stdin
 ```
+
+Die Hook-Adapter richtet die App in den Einstellungen ein (Claude: `~/.claude/settings.json`,
+Codex: `~/.codex/hooks.json`, danach in Codex `/hooks` vertrauen). Unterschiede: Claude
+bricht beim Timeout wie ESC ab (`interrupt`) und speichert „Immer erlauben“ als Regel;
+Codex kennt beides nicht – dort lehnt Agentic beim Timeout mit der Bitte ab, anzuhalten,
+und „Immer erlauben“ erlaubt einmal. Auswahlfragen beantwortet die Island nur für Claude.
 
 `request` und `send` geben die Entscheidung als JSON auf stdout aus, z. B.
 `{"type":"allow"}`.
