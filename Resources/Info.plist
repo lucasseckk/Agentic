@@ -20,5 +20,7 @@
     <string>Agentic holt das Terminal-Fenster einer Session nach vorne und steuert die Musikwiedergabe.</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Agentic zeigt deine nächsten Termine in der Island.</string>
 </dict>
 </plist>

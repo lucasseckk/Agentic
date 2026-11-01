@@ -7,6 +7,7 @@ import Observation
 final class IslandModel {
     let hub: AgentHub
     var layout: IslandLayout
+    let calendarService = CalendarService()
     var isExpanded = false
     /// True while the collapsed island shows content beside the notch. Always on, since
     /// the status pill is always visible (PO decision); kept as a switch for the layout.
