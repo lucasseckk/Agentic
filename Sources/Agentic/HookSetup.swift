@@ -2,12 +2,13 @@ import AgenticCore
 import Foundation
 import Observation
 
-/// Installs Agentic's hooks into `~/.claude/settings.json` after the user saw a preview.
+/// Installs Agentic's hooks into an agent's hook file after the user saw a preview.
 /// Every write is preceded by a timestamped backup next to the file.
 @MainActor
 @Observable
-final class ClaudeHookSetup {
-    let settingsURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/settings.json")
+final class HookSetup {
+    let dialect: HookDialect
+    let settingsURL: URL
     private(set) var isInstalled = false
     private(set) var lastBackupURL: URL?
     private(set) var errorMessage: String?
@@ -17,29 +18,35 @@ final class ClaudeHookSetup {
         Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "agentic-bridge").path
     }
 
-    init() {
+    init(dialect: HookDialect) {
+        self.dialect = dialect
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        settingsURL = switch dialect {
+        case .claude: home.appending(path: ".claude/settings.json")
+        case .codex: home.appending(path: ".codex/hooks.json")
+        }
         refresh()
     }
 
     func refresh() {
-        isInstalled = ClaudeHookInstaller.isInstalled(in: currentSettings())
+        isInstalled = HookInstaller.isInstalled(in: currentSettings(), dialect: dialect)
     }
 
     /// The settings file as it would look after installing, for the preview.
     func previewInstall() -> String {
-        preview { try ClaudeHookInstaller.install(into: $0, bridgePath: bridgePath) }
+        preview { try HookInstaller.install(into: $0, bridgePath: bridgePath, dialect: dialect) }
     }
 
     func previewUninstall() -> String {
-        preview { try ClaudeHookInstaller.uninstall(from: $0) }
+        preview { try HookInstaller.uninstall(from: $0, dialect: dialect) }
     }
 
     func install() {
-        write { try ClaudeHookInstaller.install(into: $0, bridgePath: bridgePath) }
+        write { try HookInstaller.install(into: $0, bridgePath: bridgePath, dialect: dialect) }
     }
 
     func uninstall() {
-        write { try ClaudeHookInstaller.uninstall(from: $0) }
+        write { try HookInstaller.uninstall(from: $0, dialect: dialect) }
     }
 
     private func currentSettings() -> Data? {
@@ -61,7 +68,7 @@ final class ClaudeHookSetup {
             let updated = try transform(current)
             if let current {
                 let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
-                let backup = settingsURL.deletingLastPathComponent().appending(path: "settings.json.agentic-backup-\(stamp)")
+                let backup = settingsURL.deletingLastPathComponent().appending(path: "\(settingsURL.lastPathComponent).agentic-backup-\(stamp)")
                 try current.write(to: backup)
                 lastBackupURL = backup
             }

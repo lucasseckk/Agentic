@@ -1,8 +1,9 @@
 import Foundation
 
-/// Adds and removes Agentic's hooks in Claude Code's `settings.json` without touching
-/// other settings or hooks. Agentic's entries are recognized by their command.
-public enum ClaudeHookInstaller {
+/// Adds and removes Agentic's hooks in an agent's hook file (Claude Code's
+/// `settings.json`, Codex's `hooks.json`) without touching other settings or hooks.
+/// Agentic's entries are recognized by their command.
+public enum HookInstaller {
     /// Longer than the island's timeout, so the bridge decides, not Claude Code.
     static var requestTimeout: Int { Int(AgenticDefaults.requestTimeout) + 20 }
     /// Events that only report status and must not slow Claude Code down.
@@ -10,29 +11,33 @@ public enum ClaudeHookInstaller {
     /// Events that may wait for an answer from the island.
     static let blockingEvents = ["PreToolUse", "PermissionRequest"]
 
-    public static func command(bridgePath: String) -> String {
-        "'\(bridgePath.replacingOccurrences(of: "'", with: "'\\''"))' claude-hook"
+    /// Hook timeout for status events, which must never hold up the agent.
+    static let statusTimeout = 5
+
+    public static func command(bridgePath: String, dialect: HookDialect) -> String {
+        "'\(bridgePath.replacingOccurrences(of: "'", with: "'\\''"))' \(dialect.subcommand)"
     }
 
-    public static func isInstalled(in settings: Data?) -> Bool {
+    public static func isInstalled(in settings: Data?, dialect: HookDialect) -> Bool {
         guard let hooks = (try? object(from: settings))?["hooks"] as? [String: Any] else { return false }
         return (statusEvents + blockingEvents).allSatisfy { event in
             (hooks[event] as? [[String: Any]] ?? []).contains { group in
-                (group["hooks"] as? [[String: Any]] ?? []).contains(where: isAgenticHook)
+                (group["hooks"] as? [[String: Any]] ?? []).contains { isAgenticHook($0, dialect: dialect) }
             }
         }
     }
 
     /// Returns the settings with Agentic's hooks for `bridgePath`, replacing older ones.
-    public static func install(into settings: Data?, bridgePath: String) throws -> Data {
+    public static func install(into settings: Data?, bridgePath: String, dialect: HookDialect) throws -> Data {
         var root = try object(from: settings)
-        var hooks = removingAgenticHooks(from: root["hooks"] as? [String: Any] ?? [:])
-        let command = command(bridgePath: bridgePath)
+        var hooks = removingAgenticHooks(from: root["hooks"] as? [String: Any] ?? [:], dialect: dialect)
+        let command = command(bridgePath: bridgePath, dialect: dialect)
+        let statusHandler: [String: Any] = dialect.supportsAsyncHooks
+            ? ["type": "command", "command": command, "async": true]
+            : ["type": "command", "command": command, "timeout": statusTimeout]
 
         for event in statusEvents {
-            hooks[event] = (hooks[event] as? [Any] ?? []) + [
-                ["hooks": [["type": "command", "command": command, "async": true]]],
-            ]
+            hooks[event] = (hooks[event] as? [Any] ?? []) + [["hooks": [statusHandler]]]
         }
         for event in blockingEvents {
             hooks[event] = (hooks[event] as? [Any] ?? []) + [
@@ -44,18 +49,18 @@ public enum ClaudeHookInstaller {
     }
 
     /// Returns the settings without Agentic's hooks; everything else stays.
-    public static func uninstall(from settings: Data?) throws -> Data {
+    public static func uninstall(from settings: Data?, dialect: HookDialect) throws -> Data {
         var root = try object(from: settings)
-        let hooks = removingAgenticHooks(from: root["hooks"] as? [String: Any] ?? [:])
+        let hooks = removingAgenticHooks(from: root["hooks"] as? [String: Any] ?? [:], dialect: dialect)
         root["hooks"] = hooks.isEmpty ? nil : hooks
         return try data(from: root)
     }
 
-    private static func isAgenticHook(_ hook: [String: Any]) -> Bool {
-        (hook["command"] as? String)?.hasSuffix("agentic-bridge' claude-hook") == true
+    private static func isAgenticHook(_ hook: [String: Any], dialect: HookDialect) -> Bool {
+        (hook["command"] as? String)?.hasSuffix("agentic-bridge' \(dialect.subcommand)") == true
     }
 
-    private static func removingAgenticHooks(from hooks: [String: Any]) -> [String: Any] {
+    private static func removingAgenticHooks(from hooks: [String: Any], dialect: HookDialect) -> [String: Any] {
         var result: [String: Any] = [:]
         for (event, value) in hooks {
             guard let groups = value as? [[String: Any]] else {
@@ -64,7 +69,7 @@ public enum ClaudeHookInstaller {
             }
             let cleaned = groups.compactMap { group -> [String: Any]? in
                 guard let handlers = group["hooks"] as? [[String: Any]] else { return group }
-                let remaining = handlers.filter { !isAgenticHook($0) }
+                let remaining = handlers.filter { !isAgenticHook($0, dialect: dialect) }
                 if remaining.isEmpty { return nil }
                 var group = group
                 group["hooks"] = remaining
