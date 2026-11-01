@@ -27,6 +27,13 @@ struct BridgeCodingTests {
         }
     }
 
+    @Test func ttyIsOptional() throws {
+        let withTTY = SessionInfo(agent: "claude", sessionID: "s", cwd: "/", tty: "/dev/ttys003")
+        #expect(try BridgeCoding.decode(SessionInfo.self, from: BridgeCoding.encode(withTTY)) == withTTY)
+        let old = try BridgeCoding.decode(SessionInfo.self, from: Data(#"{"agent":"claude","sessionID":"s","cwd":"/"}"#.utf8))
+        #expect(old.tty == nil)
+    }
+
     @Test func decodesDocumentedRequest() throws {
         let json = """
             {"type":"request","request":{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","session":{"agent":"my-agent","sessionID":"42","cwd":"/tmp"},"title":"Deploy","options":[],"date":"2026-10-31T18:00:00Z"}}

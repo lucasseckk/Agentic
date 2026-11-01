@@ -16,6 +16,8 @@
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Agentic holt das Terminal-Fenster einer Session nach vorne und steuert die Musikwiedergabe.</string>
     <key>LSUIElement</key>
     <true/>
 </dict>

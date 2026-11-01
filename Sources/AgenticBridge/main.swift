@@ -6,13 +6,14 @@ import Foundation
 
 let usage = """
     Usage:
-      agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT]
+      agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT] [--tty DEV]
       agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT]
                              [--option TEXT]... [--timeout SECONDS]
       agentic-bridge send    [--timeout SECONDS]   (reads one protocol message from stdin)
       agentic-bridge claude-hook [--timeout SECONDS]   (Claude Code hook, JSON on stdin)
 
     KIND: started, promptSubmitted, toolStarted, stopped, ended
+    --tty defaults to the controlling terminal of the bridge process.
     `request` and `send` print the decision as JSON to stdout.
     Exit codes: 0 ok, 2 app not running, 3 timeout, 64 usage, 1 other error.
     """
@@ -57,7 +58,10 @@ struct Options {
     }
 
     func session() throws -> SessionInfo {
-        try SessionInfo(agent: required("agent"), sessionID: required("session"), cwd: required("cwd"))
+        try SessionInfo(
+            agent: required("agent"), sessionID: required("session"), cwd: required("cwd"),
+            tty: optional("tty") ?? ControllingTerminal.path
+        )
     }
 }
 

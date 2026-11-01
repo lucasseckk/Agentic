@@ -23,6 +23,7 @@ Fire-and-forget: senden, Verbindung schließen.
 | `session.agent` | `claude`, `codex` oder der Name eines eigenen Agents |
 | `session.sessionID` | eindeutig pro laufender Session |
 | `session.cwd` | Arbeitsverzeichnis; der letzte Ordner ist der Projektname |
+| `session.tty` | optional, Terminal-Gerät wie `/dev/ttys003`; damit holt ein Klick das Fenster nach vorne |
 | `kind` | `started`, `promptSubmitted`, `toolStarted`, `stopped`, `ended` |
 | `detail` | optional, z. B. der Tool-Name bei `toolStarted` |
 

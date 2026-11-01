@@ -1,16 +1,16 @@
 import AgenticCore
 import SwiftUI
 
-/// Content of an agent tab: its waiting requests, oldest first.
-/// The session list below them follows with #10.
+/// Content of an agent tab: waiting requests on top, then all sessions of the agent.
 struct AgentTabView: View {
     let agent: String
     @Environment(IslandModel.self) private var model
 
     var body: some View {
         let requests = model.hub.requests(forAgent: agent)
-        if requests.isEmpty {
-            Text("Keine offenen Anfragen von \(IslandTab.displayName(ofAgent: agent))")
+        let sessions = model.hub.tracker.sessions(forAgent: agent)
+        if requests.isEmpty && sessions.isEmpty {
+            Text("Keine laufenden Sessions von \(IslandTab.displayName(ofAgent: agent))")
                 .font(Theme.Fonts.body)
                 .foregroundStyle(Theme.Colors.textTertiary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,6 +29,11 @@ struct AgentTabView: View {
                                 model.hub.respond(to: request, with: decision)
                             }
                         )
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(sessions) { session in
+                            SessionRow(session: session)
+                        }
                     }
                 }
             }

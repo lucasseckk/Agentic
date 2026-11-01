@@ -7,11 +7,14 @@ public struct SessionInfo: Codable, Equatable, Sendable {
     public var sessionID: String
     /// Working directory of the session; its last path component is the project name.
     public var cwd: String
+    /// Terminal device of the session, e.g. "/dev/ttys003", to bring its window forward.
+    public var tty: String?
 
-    public init(agent: String, sessionID: String, cwd: String) {
+    public init(agent: String, sessionID: String, cwd: String, tty: String? = nil) {
         self.agent = agent
         self.sessionID = sessionID
         self.cwd = cwd
+        self.tty = tty
     }
 }
 
