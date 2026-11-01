@@ -7,11 +7,15 @@ import SwiftUI
 final class IslandController {
     private let model: IslandModel
     private let panel: NotchPanel
+    private var hotKeys: HotKeys?
     private var mouseMonitor: Any?
     private var screenObserver: NSObjectProtocol?
+    /// `AGENTIC_PIN_OPEN=1` keeps the island expanded, e.g. for screenshots and UI checks;
+    /// `AGENTIC_TAB=agent1|agent2|home` picks the tab.
+    private let isPinnedOpen = ProcessInfo.processInfo.environment["AGENTIC_PIN_OPEN"] == "1"
 
-    init() {
-        model = IslandModel(layout: Self.currentLayout())
+    init(hub: AgentHub) {
+        model = IslandModel(hub: hub, layout: Self.currentLayout())
 
         let hostingView = IslandHostingView(rootView: IslandView(model: model))
         hostingView.sizingOptions = []
@@ -20,6 +24,17 @@ final class IslandController {
 
         positionPanel()
         panel.orderFrontRegardless()
+
+        hotKeys = HotKeys { [weak self] answer in self?.model.hub.answerOldest(answer) }
+        model.onKeyboardFocusChange = { [weak self] wantsKeyboard in self?.setKeyboardFocus(wantsKeyboard) }
+        observeRequests()
+        if isPinnedOpen {
+            model.isExpanded = true
+            panel.ignoresMouseEvents = false
+            if let tab = ProcessInfo.processInfo.environment["AGENTIC_TAB"].flatMap(IslandTab.init(rawValue:)) {
+                model.selectedTab = tab
+            }
+        }
 
         // While the panel ignores the mouse, movement is delivered to other apps.
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
@@ -41,10 +56,42 @@ final class IslandController {
     }
 
     private func updateHover() {
+        // Typing a reason keeps the island open even if the cursor wanders off.
+        guard !isPinnedOpen, model.editingReasonFor == nil else { return }
         let isInside = model.layout.hoverRect(isExpanded: model.isExpanded, showsSides: model.showsSides).contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !isInside
-        if model.isExpanded != isInside {
-            model.isExpanded = isInside
+        guard model.isExpanded != isInside else { return }
+        // Opening with waiting requests shows the tab of the oldest one.
+        if isInside, let oldest = model.hub.pendingRequests.first, let tab = IslandTab.tab(forAgent: oldest.session.agent) {
+            model.selectedTab = tab
+        }
+        model.isExpanded = isInside
+    }
+
+    /// Keeps the collapsed indicator, the shortcuts and an open reason field in sync
+    /// with the waiting requests.
+    private func observeRequests() {
+        let requests = withObservationTracking {
+            model.hub.pendingRequests
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeRequests() }
+        }
+        model.showsSides = !requests.isEmpty
+        hotKeys?.isEnabled = !requests.isEmpty
+        if let editing = model.editingReasonFor, !requests.contains(where: { $0.id == editing }) {
+            model.editingReasonFor = nil
+        }
+    }
+
+    /// The panel takes the keyboard only for the reason field and gives it back afterwards.
+    private func setKeyboardFocus(_ wantsKeyboard: Bool) {
+        panel.acceptsKeyboard = wantsKeyboard
+        if wantsKeyboard {
+            panel.makeKey()
+        } else {
+            panel.resignKey()
+            NSWorkspace.shared.frontmostApplication?.activate()
+            updateHover()
         }
     }
 

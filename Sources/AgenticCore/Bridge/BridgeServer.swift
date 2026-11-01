@@ -38,6 +38,11 @@ public final class BridgeServer: Sendable {
         try FileManager.default.createDirectory(
             at: URL(filePath: socketPath).deletingLastPathComponent(), withIntermediateDirectories: true
         )
+        // A live socket belongs to another instance; only a stale file may be replaced.
+        if let existing = try? UnixSocket.connect(to: socketPath) {
+            existing.close()
+            throw BridgeError.alreadyRunning
+        }
         unlink(socketPath)
         var address = try UnixSocket.makeAddress(socketPath)
         listener = try UnixSocket.open()

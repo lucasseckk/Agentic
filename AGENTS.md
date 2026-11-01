@@ -12,6 +12,11 @@ an der Notch und lassen sich dort beantworten, ohne den laufenden Workspace zu v
   läuft über einen eigenen Branch (`claude/<issue>-<thema>`, `codex/<issue>-<thema>`)
   und einen PR. Erst wenn dort alles gebaut und geprüft ist, wird nach `main` gemergt.
 - Merges nach `main` nur mit Freigabe durch den Nutzer.
+- Es läuft immer nur **eine** Agentic-Instanz (sonst überlagern sich die Islands; eine
+  zweite beendet sich selbst). Vor dem Start eines eigenen Test-Builds also prüfen, ob
+  schon einer läuft (`pgrep -lf Agentic.app`), und ihn nur beenden, wenn er dir gehört
+  oder nicht mehr gebraucht wird. Für Screenshots: `open --env AGENTIC_PIN_OPEN=1
+  --env AGENTIC_TAB=agent1 build/Agentic.app` hält die Island offen.
 - Sprache in Issues, PRs und Doku: Deutsch. Code und Bezeichner: Englisch.
 
 ## Technik
