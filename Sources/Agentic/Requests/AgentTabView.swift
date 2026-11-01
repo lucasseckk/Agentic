@@ -42,17 +42,15 @@ struct AgentTabView: View {
     }
 }
 
-/// Right side of the collapsed island while requests wait. The escalating pixel
-/// figure replaces the dot with #9.
+/// Right side of the collapsed island while requests wait: the escalating figure of
+/// the oldest request, plus the number of waiting requests.
 struct RequestIndicator: View {
+    let oldest: PermissionRequest
     let count: Int
 
     var body: some View {
-        HStack(spacing: 3) {
-            Circle()
-                .fill(Theme.Colors.statusYellow)
-                .frame(width: Theme.Metrics.statusPillSize, height: Theme.Metrics.statusPillSize)
-                .phaseAnimator([1.0, 0.4]) { dot, opacity in dot.opacity(opacity) }
+        HStack(spacing: 2) {
+            EscalatingFigure(agent: oldest.session.agent, since: oldest.date, pixelSize: 1.5)
             if count > 1 {
                 Text("\(count)")
                     .font(Theme.Fonts.caption)

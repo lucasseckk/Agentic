@@ -52,7 +52,7 @@ struct Options {
     }
 
     func timeout() throws -> TimeInterval {
-        guard let text = optional("timeout") else { return 180 }
+        guard let text = optional("timeout") else { return AgenticDefaults.requestTimeout }
         guard let seconds = TimeInterval(text), seconds > 0 else { throw UsageError(message: "Invalid --timeout \(text)") }
         return seconds
     }

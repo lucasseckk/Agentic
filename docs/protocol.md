@@ -53,7 +53,7 @@ Die App antwortet mit genau einer Zeile:
 | `{"type":"denyWithReason","reason":"…"}` | Nein mit Begründung, der Text geht an den Agent |
 | `{"type":"choose","index":0}` | gewählte Option einer Auswahlfrage |
 
-**Timeout:** Der Agent wartet höchstens 180 s und schließt dann die Verbindung. Die App
+**Timeout:** Der Agent wartet höchstens das eingestellte Timeout (Standard 180 s, Key `requestTimeout` in der Domain `io.github.lucasseckk.Agentic`) und schließt dann die Verbindung. Die App
 zieht die Anfrage daraufhin zurück. Wie der Agent den Abbruch umsetzt (wie ESC im
 Terminal), regeln die Hook-Adapter (#6, #7).
 

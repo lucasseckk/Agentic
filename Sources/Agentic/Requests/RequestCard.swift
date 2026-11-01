@@ -37,11 +37,10 @@ struct RequestCard: View {
     }
 
     private var statusRing: some View {
-        // The escalating pixel figure (#9) takes this place.
         Circle()
             .fill(Theme.Colors.fill)
-            .frame(width: 28, height: 28)
-            .overlay(Circle().fill(Theme.Colors.statusYellow).frame(width: 8, height: 8))
+            .frame(width: 32, height: 32)
+            .overlay(EscalatingFigure(agent: request.session.agent, since: request.date, pixelSize: 1.75))
     }
 
     @ViewBuilder
@@ -90,7 +89,7 @@ struct RequestCard: View {
             TextActionButton("Begründung …") { isEditingReason.toggle() }
             Spacer(minLength: 8)
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(Duration.seconds(request.remainingTime(timeout: AgentHub.requestTimeout, now: context.date)),
+                Text(Duration.seconds(request.remainingTime(timeout: AgenticDefaults.requestTimeout, now: context.date)),
                      format: .time(pattern: .minuteSecond))
                     .monospacedDigit()
             }

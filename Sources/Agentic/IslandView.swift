@@ -58,8 +58,9 @@ struct IslandView: View {
                 .frame(width: IslandLayout.earWidth)
             Spacer(minLength: 0)
             Group {
-                if !model.hub.pendingRequests.isEmpty {
-                    RequestIndicator(count: model.hub.pendingRequests.count)
+                if let oldest = model.hub.pendingRequests.first {
+                    RequestIndicator(oldest: oldest, count: model.hub.pendingRequests.count)
+                        .id(oldest.id)
                 }
             }
             .frame(width: IslandLayout.earWidth)
