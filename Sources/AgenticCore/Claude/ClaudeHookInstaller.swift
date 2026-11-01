@@ -3,8 +3,8 @@ import Foundation
 /// Adds and removes Agentic's hooks in Claude Code's `settings.json` without touching
 /// other settings or hooks. Agentic's entries are recognized by their command.
 public enum ClaudeHookInstaller {
-    /// Longer than the island's 180 s timeout, so the bridge decides, not Claude Code.
-    static let requestTimeout = 200
+    /// Longer than the island's timeout, so the bridge decides, not Claude Code.
+    static var requestTimeout: Int { Int(AgenticDefaults.requestTimeout) + 20 }
     /// Events that only report status and must not slow Claude Code down.
     static let statusEvents = ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"]
     /// Events that may wait for an answer from the island.
