@@ -7,12 +7,15 @@ import Observation
 @MainActor
 @Observable
 final class AgentHub {
-    /// The latest event per session, keyed by session ID.
-    private(set) var sessions: [String: SessionEvent] = [:]
+    /// Sessions and their status, which also drives the status pill.
+    private(set) var tracker = SessionTracker()
     /// Unanswered requests, oldest first.
     private(set) var pendingRequests: [PermissionRequest] = []
 
     @ObservationIgnored private var server: BridgeServer?
+    @ObservationIgnored private var cleanupTimer: Timer?
+    /// Sessions that ended without SessionEnd (closed terminal, crash) disappear after this.
+    private static let staleSessionAge: TimeInterval = 6 * 60 * 60
 
     init() {
         do {
@@ -28,6 +31,9 @@ final class AgentHub {
         } catch {
             NSLog("Agentic: bridge socket unavailable: \(error)")
         }
+        cleanupTimer = Timer.scheduledTimer(withTimeInterval: 5 * 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tracker.removeStale(olderThan: Self.staleSessionAge) }
+        }
     }
 
     /// How long the bridge waits before it gives up; matches its default.
@@ -38,8 +44,15 @@ final class AgentHub {
     }
 
     func respond(to request: PermissionRequest, with decision: PermissionDecision) {
+        guard pendingRequests.contains(where: { $0.id == request.id }) else { return }
         pendingRequests.removeAll { $0.id == request.id }
+        tracker.requestAnswered(request)
         server?.respond(to: request.id, with: decision)
+    }
+
+    /// Called when the user opens the island: seen timeouts no longer turn the pill red.
+    func acknowledgeTimeouts() {
+        tracker.acknowledgeTimeouts()
     }
 
     /// Answers the oldest request from a global shortcut, if the shortcut applies to it.
@@ -53,18 +66,17 @@ final class AgentHub {
     }
 
     private func receive(_ event: SessionEvent) {
-        if event.kind == .ended {
-            sessions[event.session.sessionID] = nil
-        } else {
-            sessions[event.session.sessionID] = event
-        }
+        tracker.apply(event)
     }
 
     private func receive(_ request: PermissionRequest) {
         pendingRequests.append(request)
+        tracker.requestOpened(request)
     }
 
     private func withdraw(_ id: UUID) {
+        guard let request = pendingRequests.first(where: { $0.id == id }) else { return }
         pendingRequests.removeAll { $0.id == id }
+        tracker.requestWithdrawn(request, timeout: Self.requestTimeout)
     }
 }

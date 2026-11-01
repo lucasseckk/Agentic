@@ -8,8 +8,9 @@ final class IslandModel {
     let hub: AgentHub
     var layout: IslandLayout
     var isExpanded = false
-    /// True while the collapsed island shows content beside the notch (pill, wave, figure).
-    var showsSides = false
+    /// True while the collapsed island shows content beside the notch. Always on, since
+    /// the status pill is always visible (PO decision); kept as a switch for the layout.
+    var showsSides = true
     var selectedTab: IslandTab = .home
     /// The request whose reason field is open; the island then stays open and takes
     /// keyboard input until it is answered or closed.

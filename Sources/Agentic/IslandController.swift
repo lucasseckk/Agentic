@@ -66,6 +66,9 @@ final class IslandController {
             model.selectedTab = tab
         }
         model.isExpanded = isInside
+        if isInside {
+            model.hub.acknowledgeTimeouts()
+        }
     }
 
     /// Keeps the collapsed indicator, the shortcuts and an open reason field in sync
@@ -76,7 +79,6 @@ final class IslandController {
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeRequests() }
         }
-        model.showsSides = !requests.isEmpty
         hotKeys?.isEnabled = !requests.isEmpty
         if let editing = model.editingReasonFor, !requests.contains(where: { $0.id == editing }) {
             model.editingReasonFor = nil

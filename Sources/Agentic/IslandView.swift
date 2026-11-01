@@ -45,10 +45,11 @@ struct IslandView: View {
         .environment(model)
     }
 
-    /// Left: status pill (#4). Right: waiting requests, later the figure (#9) or music wave (#11).
+    /// Left: status pill. Right: waiting requests, later the figure (#9) or music wave (#11).
     private var collapsedSides: some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: IslandLayout.earWidth)
+            StatusPill(status: model.hub.tracker.islandStatus)
+                .frame(width: IslandLayout.earWidth)
             Spacer(minLength: 0)
             Group {
                 if !model.hub.pendingRequests.isEmpty {
