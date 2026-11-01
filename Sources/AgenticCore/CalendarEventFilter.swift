@@ -1,20 +1,21 @@
 import Foundation
 
-/// Pure filtering rules for the calendar events shown in the island.
+/// Pure filtering rules for the selected calendar day.
 public enum CalendarEventFilter {
     public static func includes(
         startDate: Date,
         endDate: Date,
         calendarIdentifier: String,
+        selectedDate: Date,
         now: Date,
         hiddenCalendarIdentifiers: Set<String>,
         calendar: Calendar = .current
     ) -> Bool {
-        let startOfToday = calendar.startOfDay(for: now)
-        guard let endOfTomorrow = calendar.date(byAdding: .day, value: 2, to: startOfToday) else { return false }
+        let startOfDay = calendar.startOfDay(for: selectedDate)
+        guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return false }
         return !hiddenCalendarIdentifiers.contains(calendarIdentifier)
-            && endDate > now
-            && endDate > startOfToday
-            && startDate < endOfTomorrow
+            && endDate > startOfDay
+            && startDate < endOfDay
+            && (!calendar.isDate(selectedDate, inSameDayAs: now) || endDate > now)
     }
 }

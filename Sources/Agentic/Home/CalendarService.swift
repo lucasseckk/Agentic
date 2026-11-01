@@ -4,7 +4,7 @@ import EventKit
 import Foundation
 import Observation
 
-/// Loads the visible calendar events for today and tomorrow.
+/// Loads the visible calendar events for the selected day.
 @MainActor
 @Observable
 final class CalendarService: NSObject {
@@ -12,6 +12,8 @@ final class CalendarService: NSObject {
 
     private(set) var events: [EKEvent] = []
     private(set) var authorizationStatus = EKEventStore.authorizationStatus(for: .event)
+    private(set) var selectedDate = Calendar.current.startOfDay(for: Date())
+    private(set) var today = Calendar.current.startOfDay(for: Date())
 
     @ObservationIgnored private let eventStore = EKEventStore()
 
@@ -21,7 +23,7 @@ final class CalendarService: NSObject {
             self, selector: #selector(reloadFromNotification), name: .EKEventStoreChanged, object: eventStore
         )
         NotificationCenter.default.addObserver(
-            self, selector: #selector(reloadFromNotification), name: .NSCalendarDayChanged, object: nil
+            self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil
         )
         Task { await requestAccess() }
     }
@@ -32,6 +34,11 @@ final class CalendarService: NSObject {
 
     var hasFullAccess: Bool {
         authorizationStatus == .fullAccess
+    }
+
+    func select(_ date: Date) {
+        selectedDate = Calendar.current.startOfDay(for: date)
+        reload()
     }
 
     func open(_ event: EKEvent) {
@@ -62,6 +69,18 @@ final class CalendarService: NSObject {
         Task { @MainActor [weak self] in self?.reload() }
     }
 
+    @objc nonisolated private func dayChanged() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let selectedToday = Calendar.current.isDate(self.selectedDate, inSameDayAs: self.today)
+            self.today = Calendar.current.startOfDay(for: Date())
+            if selectedToday {
+                self.selectedDate = self.today
+            }
+            self.reload()
+        }
+    }
+
     private func reload() {
         authorizationStatus = EKEventStore.authorizationStatus(for: .event)
         guard hasFullAccess else {
@@ -71,22 +90,25 @@ final class CalendarService: NSObject {
 
         let calendar = Calendar.current
         let now = Date()
-        let startOfToday = calendar.startOfDay(for: now)
-        guard let endOfTomorrow = calendar.date(byAdding: .day, value: 2, to: startOfToday) else { return }
+        let startOfDay = calendar.startOfDay(for: selectedDate)
+        guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return }
         let hiddenCalendarIDs = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenCalendarIDsKey) ?? [])
-        let predicate = eventStore.predicateForEvents(withStart: startOfToday, end: endOfTomorrow, calendars: nil)
+        let predicate = eventStore.predicateForEvents(withStart: startOfDay, end: endOfDay, calendars: nil)
         events = eventStore.events(matching: predicate)
             .filter {
                 CalendarEventFilter.includes(
                     startDate: $0.startDate,
                     endDate: $0.endDate,
                     calendarIdentifier: $0.calendar.calendarIdentifier,
+                    selectedDate: selectedDate,
                     now: now,
                     hiddenCalendarIdentifiers: hiddenCalendarIDs,
                     calendar: calendar
                 )
             }
-            .sorted { $0.startDate < $1.startDate }
+            .sorted {
+                $0.isAllDay == $1.isAllDay ? $0.startDate < $1.startDate : $0.isAllDay
+            }
     }
 
     private static let linkDateFormatter: DateFormatter = {
