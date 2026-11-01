@@ -30,7 +30,13 @@ struct IslandView: View {
                 expandedContent
                     .padding(.top, model.layout.notch.height + 6)
                     .padding([.horizontal, .bottom], Theme.Metrics.contentPadding)
+                    .padding(.horizontal, shoulderRadius)
                     .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
+                if model.selectedTab == .home {
+                    settingsButton
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .transition(.opacity)
+                }
             } else if model.showsSides {
                 collapsedSides
                     .padding(.horizontal, shoulderRadius)
@@ -62,17 +68,27 @@ struct IslandView: View {
 
     private var expandedContent: some View {
         VStack(spacing: 14) {
-            Picker("Tab", selection: $model.selectedTab) {
-                ForEach(IslandTab.allCases) { tab in
-                    Text(tab.displayTitle).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            TabBar(selection: $model.selectedTab, counter: counter(for:))
 
             TabPlaceholder(tab: model.selectedTab)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// Agent tabs count their sessions, yellow while one of them waits for an answer.
+    private func counter(for tab: IslandTab) -> (value: Int, color: Color)? {
+        guard let agent = tab.agent else { return nil }
+        let sessions = model.hub.tracker.sessions(forAgent: agent)
+        guard !sessions.isEmpty else { return nil }
+        let waiting = sessions.contains { $0.status == .waiting }
+        return (sessions.count, waiting ? Theme.Colors.statusYellow : Theme.Colors.textTertiary)
+    }
+
+    /// Opens the settings; sits on the notch row, top right, only in the home tab.
+    private var settingsButton: some View {
+        SettingsGearButton()
+            .padding(.trailing, Theme.Metrics.contentPadding + shoulderRadius)
+            .frame(height: model.layout.notch.height)
     }
 }
 

@@ -12,7 +12,7 @@ public enum ClaudeHook {
               let eventName = hook["hook_event_name"] as? String,
               let sessionID = hook["session_id"] as? String
         else { return nil }
-        let session = SessionInfo(agent: agent, sessionID: sessionID, cwd: hook["cwd"] as? String ?? "")
+        let session = SessionInfo(agent: agent, sessionID: sessionID, cwd: hook["cwd"] as? String ?? "", tty: ControllingTerminal.path)
         let toolName = hook["tool_name"] as? String ?? ""
         let toolInput = hook["tool_input"] as? [String: Any] ?? [:]
 
