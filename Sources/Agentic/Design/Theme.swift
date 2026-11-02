@@ -11,6 +11,8 @@ enum Theme {
         static let accent = Color.blue
 
         static let statusGreen = Color(red: 0x34 / 255, green: 0xC7 / 255, blue: 0x59 / 255)
+        /// GitHub's merge colour, for merge notices.
+        static let mergePurple = Color(red: 0xA3 / 255, green: 0x71 / 255, blue: 0xF7 / 255)
         static let statusYellow = Color(red: 0xFF / 255, green: 0xCC / 255, blue: 0x00 / 255)
         static let statusRed = Color(red: 0xFF / 255, green: 0x45 / 255, blue: 0x3A / 255)
         static let statusGray = Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
