@@ -11,6 +11,8 @@ final class CalendarService: NSObject {
     static let hiddenCalendarIDsKey = "calendar.hiddenCalendarIDs"
 
     private(set) var events: [EKEvent] = []
+    /// Today's events that have not ended yet, for the Home tab's counter.
+    private(set) var todayEventCount = 0
     private(set) var authorizationStatus = EKEventStore.authorizationStatus(for: .event)
     private(set) var selectedDate = Calendar.current.startOfDay(for: Date())
     private(set) var today = Calendar.current.startOfDay(for: Date())
@@ -87,26 +89,34 @@ final class CalendarService: NSObject {
         }
     }
 
-    private func reload() {
+    /// Also called when the island opens, so the counter drops events that ended meanwhile.
+    func reload() {
         authorizationStatus = EKEventStore.authorizationStatus(for: .event)
         guard hasFullAccess else {
             events = []
+            todayEventCount = 0
             return
         }
-
-        let calendar = Calendar.current
         let now = Date()
-        let startOfDay = calendar.startOfDay(for: selectedDate)
-        guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return }
+        events = visibleEvents(on: selectedDate, now: now)
+        todayEventCount = Calendar.current.isDate(selectedDate, inSameDayAs: now)
+            ? events.count
+            : visibleEvents(on: now, now: now).count
+    }
+
+    private func visibleEvents(on day: Date, now: Date) -> [EKEvent] {
+        let calendar = Calendar.current
+        let startOfDay = calendar.startOfDay(for: day)
+        guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return [] }
         let hiddenCalendarIDs = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenCalendarIDsKey) ?? [])
         let predicate = eventStore.predicateForEvents(withStart: startOfDay, end: endOfDay, calendars: nil)
-        events = eventStore.events(matching: predicate)
+        return eventStore.events(matching: predicate)
             .filter {
                 CalendarEventFilter.includes(
                     startDate: $0.startDate,
                     endDate: $0.endDate,
                     calendarIdentifier: $0.calendar.calendarIdentifier,
-                    selectedDate: selectedDate,
+                    selectedDate: startOfDay,
                     now: now,
                     hiddenCalendarIdentifiers: hiddenCalendarIDs,
                     calendar: calendar
