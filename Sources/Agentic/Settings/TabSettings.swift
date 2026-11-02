@@ -8,6 +8,7 @@ struct TabSettings: View {
     // Redraw the agent tab names when the assignment changes.
     @AppStorage("tab.agent1") private var agent1 = "claude"
     @AppStorage("tab.agent2") private var agent2 = "codex"
+    @State private var customAgents = CustomAgent.saved
 
     private var arrangement: TabArrangement { TabArrangement(orderValue: tabOrder, hiddenValue: hiddenTabs) }
 
@@ -23,11 +24,24 @@ struct TabSettings: View {
                     }
                 }
                 .frame(height: CGFloat(IslandTab.allCases.count) * 36 + 4)
+                .help("Ausgeblendete Agent-Tabs erscheinen, solange ihr Agent wartet. Ein Tab bleibt immer sichtbar.")
+            } header: {
+                Text("Reihenfolge")
             } footer: {
-                Text("Zum Umsortieren ziehen. Ausgeblendete Agent-Tabs erscheinen trotzdem, solange ihr Agent auf eine Antwort wartet. Ein Tab bleibt immer sichtbar.")
+                Text("Ziehen zum Sortieren, Häkchen zum Ein- und Ausblenden.")
+            }
+            Section {
+                AgentPicker(title: "Agent 1", systemImage: "1.circle", agent: $agent1, customAgents: customAgents)
+                AgentPicker(title: "Agent 2", systemImage: "2.circle", agent: $agent2, customAgents: customAgents)
+            } header: {
+                Text("Agent-Tabs")
+            } footer: {
+                Text(agent1 == agent2 ? "Beide Tabs zeigen denselben Agent." : "Agents ohne eigenen Tab erscheinen in Agent 1.")
             }
         }
+        .onAppear { customAgents = CustomAgent.saved }
         .formStyle(.grouped)
+        .frame(height: 510)
     }
 
     private func row(_ tab: IslandTab) -> some View {

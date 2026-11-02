@@ -8,16 +8,18 @@ struct HomeSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                Picker("Musikquelle", selection: $musicSource) {
+            Section("Musik") {
+                Picker(selection: $musicSource) {
                     ForEach(MusicSource.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    Label("Quelle", systemImage: "music.note")
                 }
-            } footer: {
-                Text("Automatisch zeigt die App, die gerade spielt; spielen beide, die zuletzt gestartete.")
+                .help("Automatisch zeigt die App, die gerade spielt; spielen beide, die zuletzt gestartete.")
             }
             CalendarSelection()
         }
         .formStyle(.grouped)
+        .frame(height: 480)
     }
 }
 
@@ -33,7 +35,7 @@ private struct CalendarSelection: View {
         Group {
             if hasAccess {
                 ForEach(sources, id: \.self) { source in
-                    Section(calendars.count == sources.count ? "Kalender" : source) {
+                    Section(sources.count == 1 ? "Kalender" : "Kalender · \(source)") {
                         ForEach(calendars.filter { $0.source.title == source }, id: \.calendarIdentifier) { calendar in
                             Toggle(isOn: binding(for: calendar.calendarIdentifier)) {
                                 Label {

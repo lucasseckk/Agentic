@@ -10,10 +10,8 @@ struct SettingsView: View {
             Tab("Agents", systemImage: "person.2") { AgentSettings() }
             Tab("Kürzel", systemImage: "keyboard") { ShortcutSettings() }
             Tab("Home", systemImage: "house") { HomeSettings() }
-            Tab("Hooks", systemImage: "link") { HookSettings() }
         }
-        .frame(width: 520)
-        .frame(minHeight: 360)
+        .frame(width: 500)
         .background(ActiveSpaceWindow())
         .onAppear { NSApp.activate() }
     }
@@ -38,39 +36,38 @@ private struct ActiveSpaceWindow: NSViewRepresentable {
 private struct GeneralSettings: View {
     @AppStorage(AgenticDefaults.requestTimeoutKey, store: AgenticDefaults.store)
     private var timeout = AgenticDefaults.defaultRequestTimeout
-
-    var body: some View {
-        Form {
-            DisplayPicker()
-            AppearancePicker()
-            Section {
-                Stepper(value: $timeout, in: AgenticDefaults.requestTimeoutRange, step: 30) {
-                    LabeledContent("Zeit für eine Antwort") {
-                        Text(Duration.seconds(timeout), format: .units(allowed: [.minutes, .seconds], width: .abbreviated))
-                            .monospacedDigit()
-                    }
-                }
-            } footer: {
-                Text("Danach geht die Figur und die Anfrage wird abgebrochen: Claude hält an wie bei ESC, Codex bekommt eine Ablehnung mit der Bitte anzuhalten. Gilt sofort, auch für bereits eingerichtete Hooks.")
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-private struct AppearancePicker: View {
     @AppStorage(IslandAppearance.defaultsKey) private var appearance = IslandAppearance.standard.rawValue
 
     var body: some View {
-        Section {
-            Picker("Island am Notch", selection: $appearance) {
-                ForEach(IslandAppearance.allCases, id: \.self) { option in
-                    Text(option.title).tag(option.rawValue)
+        Form {
+            Section("Island") {
+                DisplayPicker()
+                Picker(selection: $appearance) {
+                    ForEach(IslandAppearance.allCases, id: \.self) { option in
+                        Text(option.title).tag(option.rawValue)
+                    }
+                } label: {
+                    Label("Darstellung", systemImage: "sun.max")
                 }
+                .help("Bei hoher Helligkeit werden die Ränder schmaler und weich, damit die Island weniger absticht.")
             }
-        } footer: {
-            Text("Schwarz bleibt schwarz, aber die beleuchtete Menüleiste daneben wird mit der Helligkeit heller. Angepasst werden die Ränder der Island schmaler und weich, je heller das eingebaute Display ist.")
+            Section {
+                Stepper(value: $timeout, in: AgenticDefaults.requestTimeoutRange, step: 30) {
+                    LabeledContent {
+                        Text(Duration.seconds(timeout), format: .units(allowed: [.minutes, .seconds], width: .abbreviated))
+                            .monospacedDigit()
+                    } label: {
+                        Label("Zeit für eine Antwort", systemImage: "timer")
+                    }
+                }
+            } header: {
+                Text("Anfragen")
+            } footer: {
+                Text("Danach wird die Anfrage abgebrochen.")
+            }
         }
+        .formStyle(.grouped)
+        .frame(height: 300)
     }
 }
 
@@ -80,24 +77,23 @@ private struct DisplayPicker: View {
     @State private var screens = NSScreen.screens
 
     var body: some View {
-        Section {
-            Picker("Bildschirm", selection: $choice) {
-                Text("Eingebautes Display").tag(DisplayChoice.builtIn.rawValue)
-                Text("Bildschirm mit aktivem Fenster").tag(DisplayChoice.activeWindow.rawValue)
-                let externals = screens.filter { !Screens.isBuiltIn($0) }
-                if !externals.isEmpty {
-                    Divider()
-                    ForEach(externals, id: \.self) { screen in
-                        Text(screen.localizedName).tag(DisplayChoice.display(id: Screens.id(of: screen) ?? "").rawValue)
-                    }
-                }
-                if case .display(let id) = DisplayChoice(rawValue: choice), !screens.contains(where: { Screens.id(of: $0) == id }) {
-                    Text("Nicht verbundener Bildschirm").tag(choice)
+        Picker(selection: $choice) {
+            Text("Eingebautes Display").tag(DisplayChoice.builtIn.rawValue)
+            Text("Bildschirm mit aktivem Fenster").tag(DisplayChoice.activeWindow.rawValue)
+            let externals = screens.filter { !Screens.isBuiltIn($0) }
+            if !externals.isEmpty {
+                Divider()
+                ForEach(externals, id: \.self) { screen in
+                    Text(screen.localizedName).tag(DisplayChoice.display(id: Screens.id(of: screen) ?? "").rawValue)
                 }
             }
-        } footer: {
-            Text("Ohne Notch schwebt die Island als Pille oben mittig. Ist der gewählte Bildschirm nicht verbunden, erscheint sie auf dem eingebauten Display.")
+            if case .display(let id) = DisplayChoice(rawValue: choice), !screens.contains(where: { Screens.id(of: $0) == id }) {
+                Text("Nicht verbundener Bildschirm").tag(choice)
+            }
+        } label: {
+            Label("Bildschirm", systemImage: "display")
         }
+        .help("Ohne Notch schwebt die Island als Pille. Ist der Bildschirm nicht verbunden, nimmt sie das eingebaute Display.")
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             screens = NSScreen.screens
         }
