@@ -6,6 +6,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("Allgemein", systemImage: "gearshape") { GeneralSettings() }
+            Tab("Tabs", systemImage: "rectangle.3.group") { TabSettings() }
             Tab("Agents", systemImage: "person.2") { AgentSettings() }
             Tab("Kürzel", systemImage: "keyboard") { ShortcutSettings() }
             Tab("Home", systemImage: "house") { HomeSettings() }

@@ -8,6 +8,18 @@ struct IslandView: View {
     @AppStorage("tab.agent1") private var agent1 = "claude"
     @AppStorage("tab.agent2") private var agent2 = "codex"
     @AppStorage(CustomAgent.defaultsKey) private var customAgents = Data()
+    @AppStorage(TabArrangement.orderKey) private var tabOrder = ""
+    @AppStorage(TabArrangement.hiddenKey) private var hiddenTabs = ""
+
+    private var arrangement: TabArrangement { TabArrangement(orderValue: tabOrder, hiddenValue: hiddenTabs) }
+
+    /// Hidden agent tabs still appear while their agent waits for an answer.
+    private var tabsShownAnyway: Set<IslandTab> {
+        Set(model.hub.pendingRequests.map { IslandTab.tab(forAgent: $0.session.agent) })
+    }
+
+    /// The selected tab, or the first visible one if it was hidden.
+    private var currentTab: IslandTab { arrangement.tab(for: model.selectedTab, showing: tabsShownAnyway) }
 
     private var shoulderRadius: CGFloat {
         if model.layout.isFloating { return 0 }
@@ -127,9 +139,13 @@ struct IslandView: View {
 
     private var expandedContent: some View {
         VStack(spacing: Theme.Metrics.sectionSpacing) {
-            TabBar(selection: $model.selectedTab, counter: counter(for:))
+            TabBar(
+                tabs: arrangement.visibleTabs(showing: tabsShownAnyway),
+                selection: Binding(get: { currentTab }, set: { model.selectedTab = $0 }),
+                counter: counter(for:)
+            )
 
-            TabPlaceholder(tab: model.selectedTab)
+            TabPlaceholder(tab: currentTab)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -148,11 +164,12 @@ struct IslandView: View {
         return (sessions.count, waiting ? Theme.Colors.statusYellow : Theme.Colors.textTertiary)
     }
 
-    /// Top right on the notch row: the gear in Home, the hook refresh in Claude and Codex tabs.
+    /// Top right on the notch row: the gear in Home (in GitHub and Ablage while Home is
+    /// hidden), the hook refresh in Claude and Codex tabs.
     @ViewBuilder
     private var notchRowButton: some View {
-        let tab = model.selectedTab
-        if tab == .home {
+        let tab = currentTab
+        if tab == .home || (!tab.isAgentTab && arrangement.isHidden(.home)) {
             SettingsGearButton()
         } else if tab.isAgentTab, let agent = tab.agent, let dialect = HookMaintenance.dialect(forAgent: agent) {
             HookRefreshButton(dialect: dialect, maintenance: model.hookMaintenance)
