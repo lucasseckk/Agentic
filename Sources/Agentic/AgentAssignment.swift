@@ -1,9 +1,8 @@
 import AgenticCore
-import Foundation
+import SwiftUI
 
 /// Which agent each agent tab shows, chosen in the settings. By default Agent 1 is
-/// Claude and Agent 2 is Codex; a custom agent is named by the `agent` field of its
-/// bridge messages.
+/// Claude and Agent 2 is Codex. Agents without a tab appear in Agent 1.
 extension IslandTab {
     var agent: String? {
         guard let key = agentDefaultsKey, let standard = defaultAgent else { return nil }
@@ -33,12 +32,31 @@ extension IslandTab {
         switch agent {
         case "claude": "Claude"
         case "codex": "Codex"
-        default: agent
+        default: CustomAgent.saved.first { $0.id == agent }?.name ?? agent
         }
     }
 
-    /// The tab that shows requests of `agent`, if one is assigned.
-    static func tab(forAgent agent: String) -> IslandTab? {
-        allCases.first { $0.agent == agent }
+    /// The tab that shows `agent`: the one it is assigned to, else Agent 1, so no
+    /// request goes unseen.
+    static func tab(forAgent agent: String) -> IslandTab {
+        allCases.first { $0.agent == agent } ?? .agent1
+    }
+
+    func shows(agent: String) -> Bool {
+        self != .home && Self.tab(forAgent: agent) == self
+    }
+}
+
+extension CustomAgent {
+    static var saved: [CustomAgent] {
+        decode(UserDefaults.standard.data(forKey: defaultsKey))
+    }
+
+    static func save(_ agents: [CustomAgent]) {
+        UserDefaults.standard.set(encode(agents), forKey: defaultsKey)
+    }
+
+    var swiftUIColor: Color {
+        rgb.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? Theme.Colors.statusYellow
     }
 }

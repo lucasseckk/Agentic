@@ -84,14 +84,27 @@ und „Immer erlauben“ erlaubt einmal. Auswahlfragen beantwortet die Island nu
 | 64 | falscher Aufruf |
 | 1 | sonstiger Fehler |
 
-### Beispiel: eigener Agent in der Shell
+### Eigene Agents
+
+1. In Agentic unter **Einstellungen → Agents → Agent hinzufügen** Name, Kennung und Farbe
+   festlegen. Die Kennung (Kleinbuchstaben, Ziffern, `-`, `_`) ist das Feld `agent` aller
+   Nachrichten; der Dialog zeigt die passenden Aufrufe zum Kopieren.
+2. Den Agent einem Tab zuweisen oder nicht: Agents ohne eigenen Tab erscheinen in Agent 1.
+3. In der Island steht statt einer Pixel-Figur ein Ausrufezeichen in der Farbe des Agents,
+   das wie die Figuren mit der Wartezeit ungeduldiger (und röter) wird.
+
+Anbindung entweder über `agentic-bridge` (empfohlen, kümmert sich um Timeout und
+Exit-Codes) oder direkt über den Socket: eine JSON-Zeile wie oben schreiben und bei einer
+Anfrage eine Zeile Antwort lesen.
+
+Vollständiges Beispiel: [`scripts/example-agent.sh`](../scripts/example-agent.sh)
 
 ```sh
 BRIDGE=/Applications/Agentic.app/Contents/MacOS/agentic-bridge
 SESSION=$$
 
-$BRIDGE event --agent my-agent --session $SESSION --cwd "$PWD" --kind started
-answer=$($BRIDGE request --agent my-agent --session $SESSION --cwd "$PWD" \
+$BRIDGE event --agent deploy-bot --session $SESSION --cwd "$PWD" --kind started
+answer=$($BRIDGE request --agent deploy-bot --session $SESSION --cwd "$PWD" \
   --title "Deploy" --detail "Produktion aktualisieren?")
 case $? in
   0) echo "Antwort: $answer" ;;
