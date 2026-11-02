@@ -15,7 +15,9 @@ Unter der Notch erscheint das Anfrage-Menü. Die Bridge gibt die Antwort als JSO
 `{"type":"allow"}` bei Ja, `{"type":"deny"}` bei Nein. Exit-Code 0 heißt beantwortet, 3 heißt
 Zeit abgelaufen. Mit `--agent codex` testet man den Codex-Tab.
 
-## Merge-Meldung
+## PR-Meldung
 
-Einen PR mergen, an dem man beteiligt ist: Innerhalb etwa einer Minute erscheint die
-Merge-Meldung unter der Notch. Merges von vor dem App-Start bleiben still.
+Einen PR öffnen, an dem man beteiligt ist (nach dem App-Start): Innerhalb etwa einer Minute
+erscheint er im Menü unter der Notch. Hovern darf die Island nicht aufklappen. ✕ blendet aus,
+„Anzeigen“ öffnet den PR im Browser, „Mergen“ fragt erst nach und macht dann einen Squash-Merge
+samt Löschen des Branches.
