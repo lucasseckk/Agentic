@@ -5,6 +5,8 @@ import Synchronization
 /// Listens on the Unix socket in the app. Each connection carries one message;
 /// for a request the connection stays open until `respond` or until the bridge hangs up.
 public final class BridgeServer: Sendable {
+    typealias PermissionSetter = (String, mode_t) -> Int32
+
     public struct Handlers: Sendable {
         public var onEvent: @Sendable (SessionEvent) -> Void
         public var onRequest: @Sendable (PermissionRequest) -> Void
@@ -31,13 +33,21 @@ public final class BridgeServer: Sendable {
     /// Connections of unanswered requests. Only the connection's own thread closes the socket.
     private let pending = Mutex<[UUID: UnixSocket]>([:])
 
-    public init(socketPath: String = BridgeSocket.defaultPath, handlers: Handlers) throws {
+    public convenience init(socketPath: String = BridgeSocket.defaultPath, handlers: Handlers) throws {
+        try self.init(socketPath: socketPath, handlers: handlers) { path, mode in
+            chmod(path, mode)
+        }
+    }
+
+    init(socketPath: String, handlers: Handlers, setPermissions: PermissionSetter) throws {
         self.socketPath = socketPath
         self.handlers = handlers
 
+        let directory = URL(filePath: socketPath).deletingLastPathComponent()
         try FileManager.default.createDirectory(
-            at: URL(filePath: socketPath).deletingLastPathComponent(), withIntermediateDirectories: true
+            at: directory, withIntermediateDirectories: true
         )
+        try Self.secureDirectory(at: directory.path, setPermissions: setPermissions)
         // A live socket belongs to another instance; only a stale file may be replaced.
         if let existing = try? UnixSocket.connect(to: socketPath) {
             existing.close()
@@ -45,15 +55,25 @@ public final class BridgeServer: Sendable {
         }
         unlink(socketPath)
         var address = try UnixSocket.makeAddress(socketPath)
-        listener = try UnixSocket.open()
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(listener.fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+        let newListener = try UnixSocket.open()
+        do {
+            let bound = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(newListener.fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                }
             }
+            guard bound == 0 else { throw BridgeError.system("bind", errno) }
+            guard setPermissions(socketPath, 0o600) == 0 else { throw BridgeError.system("chmod", errno) }
+            guard try Self.fileMode(at: socketPath).permissions == 0o600 else {
+                throw BridgeError.insecurePermissions(socketPath)
+            }
+            guard listen(newListener.fd, 16) == 0 else { throw BridgeError.system("listen", errno) }
+        } catch {
+            newListener.close()
+            unlink(socketPath)
+            throw error
         }
-        guard bound == 0 else { throw BridgeError.system("bind", errno) }
-        chmod(socketPath, 0o600)
-        guard listen(listener.fd, 16) == 0 else { throw BridgeError.system("listen", errno) }
+        listener = newListener
 
         let thread = Thread { [self] in acceptLoop() }
         thread.name = "BridgeServer.accept"
@@ -100,7 +120,12 @@ public final class BridgeServer: Sendable {
         case .event(let event):
             handlers.onEvent(event)
         case .request(let request):
-            pending.withLock { $0[request.id] = connection }
+            let inserted = pending.withLock { pending in
+                guard pending[request.id] == nil else { return false }
+                pending[request.id] = connection
+                return true
+            }
+            guard inserted else { return }
             handlers.onRequest(request)
             // Returns on hangup by the bridge or on shutdown after `respond`.
             while (try? connection.readLine(timeout: nil)) != nil {}
@@ -109,5 +134,24 @@ public final class BridgeServer: Sendable {
                 handlers.onWithdraw(request.id)
             }
         }
+    }
+
+    private static func secureDirectory(at path: String, setPermissions: PermissionSetter) throws {
+        var mode = try fileMode(at: path)
+        if mode.owner == geteuid() {
+            guard setPermissions(path, 0o700) == 0 else { throw BridgeError.system("chmod", errno) }
+            mode = try fileMode(at: path)
+            guard mode.permissions == 0o700 else { throw BridgeError.insecurePermissions(path) }
+            return
+        }
+        let writableByOthers = mode.permissions & 0o022 != 0
+        let isSticky = mode.permissions & 0o1000 != 0
+        guard !writableByOthers || isSticky else { throw BridgeError.insecurePermissions(path) }
+    }
+
+    private static func fileMode(at path: String) throws -> (permissions: mode_t, owner: uid_t) {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { throw BridgeError.system("lstat", errno) }
+        return (info.st_mode & 0o7777, info.st_uid)
     }
 }

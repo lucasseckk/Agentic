@@ -9,6 +9,8 @@ public enum BridgeError: Error, Equatable {
     case timedOut
     case connectionClosed
     case socketPathTooLong
+    case responseIDMismatch(expected: UUID, actual: UUID)
+    case insecurePermissions(String)
     case system(String, Int32)
 }
 

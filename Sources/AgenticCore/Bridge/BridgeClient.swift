@@ -22,6 +22,15 @@ public struct BridgeClient: Sendable {
         defer { socket.close() }
         try socket.writeLine(BridgeCoding.encode(BridgeMessage.request(request)))
         let response = try BridgeCoding.decode(PermissionResponse.self, from: socket.readLine(timeout: timeout))
-        return response.decision
+        return try response.decision(matching: request.id)
+    }
+}
+
+extension PermissionResponse {
+    func decision(matching expectedID: UUID) throws -> PermissionDecision {
+        guard requestID == expectedID else {
+            throw BridgeError.responseIDMismatch(expected: expectedID, actual: requestID)
+        }
+        return decision
     }
 }
