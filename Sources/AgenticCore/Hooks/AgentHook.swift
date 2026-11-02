@@ -30,7 +30,10 @@ public enum HookDialect: String, CaseIterable, Sendable {
 /// simply shows its normal terminal prompt.
 public enum AgentHook {
     /// Returns the JSON to print on stdout, or nil to let the agent continue normally.
-    public static func handle(_ input: Data, dialect: HookDialect, client: BridgeClient, timeout: TimeInterval) -> Data? {
+    public static func handle(
+        _ input: Data, dialect: HookDialect, client: BridgeClient, timeout: TimeInterval,
+        codexRules: CodexAllowRuleStore = CodexAllowRuleStore()
+    ) -> Data? {
         guard let hook = try? JSONSerialization.jsonObject(with: input) as? [String: Any],
               let eventName = hook["hook_event_name"] as? String,
               let sessionID = hook["session_id"] as? String
@@ -58,7 +61,10 @@ public enum AgentHook {
                 return askQuestions(toolInput, session: session, client: client, timeout: timeout)
             }
         case "PermissionRequest":
-            return askPermission(hook, dialect: dialect, toolName: toolName, toolInput: toolInput, session: session, client: client, timeout: timeout)
+            return askPermission(
+                hook, dialect: dialect, toolName: toolName, toolInput: toolInput, session: session,
+                client: client, timeout: timeout, codexRules: codexRules
+            )
         default:
             break
         }
@@ -92,13 +98,22 @@ public enum AgentHook {
 
     private static func askPermission(
         _ hook: [String: Any], dialect: HookDialect, toolName: String, toolInput: [String: Any],
-        session: SessionInfo, client: BridgeClient, timeout: TimeInterval
+        session: SessionInfo, client: BridgeClient, timeout: TimeInterval, codexRules: CodexAllowRuleStore
     ) -> Data? {
         // Checked once here, so the island shows exactly what is applied below.
         let alwaysAllow = dialect.supportsPermissionUpdates
             ? AlwaysAllowScope.from(suggestions: hook["permission_suggestions"], toolName: toolName) : nil
+        // Codex cannot store permissions, so Agentic keeps the rules itself (#91).
+        var codexRule: CodexAllowRule?
+        if !dialect.supportsPermissionUpdates {
+            if codexRules.allows(toolName: toolName, toolInput: toolInput, cwd: session.cwd) {
+                return permissionDecision(["behavior": "allow"])
+            }
+            codexRule = CodexAllowRule.candidate(toolName: toolName, toolInput: toolInput, cwd: session.cwd)
+        }
         let request = PermissionRequest(
-            session: session, title: toolName, detail: summary(of: toolInput), alwaysAllowScope: alwaysAllow?.title
+            session: session, title: toolName, detail: summary(of: toolInput),
+            alwaysAllowScope: alwaysAllow?.title ?? codexRule?.title
         )
         let decision: [String: Any]
         do {
@@ -106,9 +121,12 @@ public enum AgentHook {
             case .allow:
                 decision = ["behavior": "allow"]
             case .allowAlways:
-                // Without a checked rule (Codex, or nothing valid suggested) only this once.
+                // Without a checked rule only this once.
                 if let alwaysAllow {
                     decision = ["behavior": "allow", "updatedPermissions": alwaysAllow.permissionUpdates]
+                } else if let codexRule {
+                    try? codexRules.add(codexRule)
+                    decision = ["behavior": "allow"]
                 } else {
                     decision = ["behavior": "allow"]
                 }
@@ -129,7 +147,11 @@ public enum AgentHook {
         } catch {
             return nil
         }
-        return json(["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]])
+        return permissionDecision(decision)
+    }
+
+    private static func permissionDecision(_ decision: [String: Any]) -> Data? {
+        json(["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": decision]])
     }
 
     /// The part of the tool input the user needs to decide, e.g. the shell command.

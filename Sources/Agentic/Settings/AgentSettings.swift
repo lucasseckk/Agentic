@@ -7,6 +7,7 @@ struct AgentSettings: View {
     @AppStorage("tab.agent2") private var agent2 = "codex"
     @State private var customAgents = CustomAgent.saved
     @State private var editing: EditedAgent?
+    @State private var codexRules = CodexAllowRuleStore().load()
 
     /// The sheet's subject: a new agent or an existing one.
     private struct EditedAgent: Identifiable {
@@ -24,7 +25,30 @@ struct AgentSettings: View {
                 Text("Hooks")
             } footer: {
                 Text("Codex: neue Hooks einmal unter /hooks bestätigen.")
-                    .help("„Immer erlauben“ erlaubt bei Codex nur einmal; bei Zeitüberschreitung lehnt Agentic ab.")
+                    .help("Bei Zeitüberschreitung lehnt Agentic für Codex ab.")
+            }
+
+            Section {
+                if codexRules.isEmpty {
+                    Text("Keine").foregroundStyle(.secondary)
+                }
+                ForEach(codexRules) { rule in
+                    HStack {
+                        Text(rule.title)
+                        Spacer()
+                        Button {
+                            try? CodexAllowRuleStore().remove(rule)
+                            codexRules = CodexAllowRuleStore().load()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Freigabe entfernen")
+                    }
+                    .help(rule.directory)
+                }
+            } header: {
+                Text("Codex: immer erlaubt")
             }
 
             Section("Eigene Agents") {
@@ -53,7 +77,8 @@ struct AgentSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 360)
+        .frame(height: 460)
+        .onAppear { codexRules = CodexAllowRuleStore().load() }
         .sheet(item: $editing) { edited in
             CustomAgentEditor(
                 agent: edited.agent, isNew: edited.isNew,
