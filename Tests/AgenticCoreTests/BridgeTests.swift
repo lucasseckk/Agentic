@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Synchronization
 import Testing
@@ -45,6 +46,15 @@ struct BridgeCodingTests {
         #expect(request.session.agent == "my-agent")
         #expect(request.detail == nil)
     }
+
+    @Test func rejectsResponseForAnotherRequest() throws {
+        let expected = UUID()
+        let actual = UUID()
+        let response = PermissionResponse(requestID: actual, decision: .allow)
+        #expect(throws: BridgeError.responseIDMismatch(expected: expected, actual: actual)) {
+            try response.decision(matching: expected)
+        }
+    }
 }
 
 /// Runs real sockets in a temporary directory; serialized because each test starts a server.
@@ -55,6 +65,12 @@ struct BridgeSocketTests {
     /// Short path: Unix socket paths are limited to 104 bytes.
     func temporarySocketPath() -> String {
         "/tmp/agentic-test-\(UUID().uuidString.prefix(8)).sock"
+    }
+
+    func temporarySocketDirectory() throws -> URL {
+        let directory = URL(filePath: "/tmp/agentic-test-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
     }
 
     @Test func secondServerOnLiveSocketFails() throws {
@@ -121,5 +137,56 @@ struct BridgeSocketTests {
 
         // A late answer to a withdrawn request is ignored.
         server.respond(to: request.id, with: .allow)
+    }
+
+    @Test func appliesPrivateDirectoryAndSocketPermissions() throws {
+        let directory = try temporarySocketDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appending(path: "bridge.sock").path
+        let handlers = BridgeServer.Handlers(onEvent: { _ in }, onRequest: { _ in }, onWithdraw: { _ in })
+        let server = try BridgeServer(socketPath: path, handlers: handlers)
+        defer { server.stop() }
+
+        let directoryMode = try FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? NSNumber
+        let socketMode = try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? NSNumber
+        #expect(directoryMode?.intValue == 0o700)
+        #expect(socketMode?.intValue == 0o600)
+    }
+
+    @Test func failsWhenSocketPermissionsCannotBeSet() throws {
+        let directory = try temporarySocketDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appending(path: "bridge.sock").path
+        let handlers = BridgeServer.Handlers(onEvent: { _ in }, onRequest: { _ in }, onWithdraw: { _ in })
+        var calls = 0
+
+        #expect(throws: BridgeError.system("chmod", EACCES)) {
+            try BridgeServer(socketPath: path, handlers: handlers) { _, _ in
+                calls += 1
+                if calls == 1 { return chmod(directory.path, 0o700) }
+                errno = EACCES
+                return -1
+            }
+        }
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func rejectsDuplicateActiveRequestIDs() async throws {
+        let path = temporarySocketPath()
+        let (requests, continuation) = AsyncStream.makeStream(of: PermissionRequest.self)
+        let server = try BridgeServer(socketPath: path, handlers: .init(
+            onEvent: { _ in }, onRequest: { continuation.yield($0) }, onWithdraw: { _ in }
+        ))
+        defer { server.stop() }
+        let request = PermissionRequest(id: UUID(), session: session, title: "Bash")
+        let first = Task.detached { try BridgeClient(socketPath: path).ask(request, timeout: 5) }
+        var iterator = requests.makeAsyncIterator()
+        _ = await iterator.next()
+
+        #expect(throws: BridgeError.connectionClosed) {
+            try BridgeClient(socketPath: path).ask(request, timeout: 1)
+        }
+        server.respond(to: request.id, with: .allow)
+        #expect(try await first.value == .allow)
     }
 }
