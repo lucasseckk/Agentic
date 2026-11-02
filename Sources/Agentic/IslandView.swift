@@ -60,7 +60,7 @@ struct IslandView: View {
     private var collapsedSides: some View {
         HStack(spacing: 0) {
             StatusPill(status: model.hub.tracker.islandStatus)
-                .frame(width: IslandLayout.earWidth)
+                .frame(width: model.layout.earWidth)
             Spacer(minLength: 0)
             Group {
                 if let oldest = model.hub.pendingRequests.first {
@@ -71,7 +71,7 @@ struct IslandView: View {
                         .transition(.opacity)
                 }
             }
-            .frame(width: IslandLayout.earWidth)
+            .frame(width: model.layout.earWidth)
         }
     }
 
@@ -87,7 +87,20 @@ struct IslandView: View {
         } else {
             NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
                 .fill(Theme.Colors.background)
+                .mask { featherMask }
         }
+    }
+
+    /// Fades the collapsed island's sides and bottom so it blends into a bright menu bar.
+    /// The mask reaches above the top edge, so the island stays solid at the screen edge.
+    private var featherMask: some View {
+        let feather = model.isExpanded ? 0 : model.islandStyle.feather
+        return NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
+            .fill(.black)
+            .padding(.horizontal, feather)
+            .padding(.bottom, feather)
+            .padding(.top, -2 * feather)
+            .blur(radius: feather)
     }
 
     private var expandedContent: some View {

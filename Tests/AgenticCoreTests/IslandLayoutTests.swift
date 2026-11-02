@@ -38,9 +38,16 @@ struct IslandLayoutTests {
     @Test func collapsedRectAddsEarsForSideContent() {
         let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right)
         let rect = layout.collapsedRect(showsSides: true)
-        #expect(rect.minX == 759 - IslandLayout.earWidth)
-        #expect(rect.maxX == 951 + IslandLayout.earWidth)
+        #expect(rect.minX == 727)
+        #expect(rect.maxX == 983)
         #expect(rect.height == 33)
+    }
+
+    @Test func narrowerEarsShrinkTheCollapsedIsland() {
+        let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right, earWidth: 24)
+        let rect = layout.collapsedRect(showsSides: true)
+        #expect(rect.minX == 735)
+        #expect(rect.maxX == 975)
     }
 
     @Test func expandedRectIsCenteredAndTopAligned() {
