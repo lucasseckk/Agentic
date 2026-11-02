@@ -80,6 +80,7 @@ final class IslandController {
         model.isExpanded = isInside
         if isInside {
             model.hub.acknowledgeTimeouts()
+            model.calendarService.reload()
         }
     }
 

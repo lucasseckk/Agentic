@@ -95,9 +95,13 @@ struct IslandView: View {
         }
     }
 
-    /// Agent tabs count their sessions, yellow while one of them waits for an answer.
+    /// Agent tabs count their sessions, yellow while one of them waits for an answer;
+    /// Home counts today's remaining events.
     private func counter(for tab: IslandTab) -> (value: Int, color: Color)? {
-        guard tab != .home else { return nil }
+        guard tab != .home else {
+            let count = model.calendarService.todayEventCount
+            return count > 0 ? (count, Theme.Colors.accent) : nil
+        }
         let sessions = model.hub.tracker.sessions(where: tab.shows(agent:))
         guard !sessions.isEmpty else { return nil }
         let waiting = sessions.contains { $0.status == .waiting }
