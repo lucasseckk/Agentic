@@ -1,21 +1,33 @@
+import AgenticCore
 import EventKit
 import SwiftUI
 
-/// Calendar in the island's round style: a swipeable strip of day circles and the
-/// selected day's events as rounded cards.
+/// Calendar in the island's round style: month abbreviation and a swipeable strip of day
+/// circles in one row, the selected day's events as rounded cards below (#55).
 struct CalendarView: View {
     let service: CalendarService
 
     private static let dayCircleSize: CGFloat = 28
     private static let cardRadius: CGFloat = 14
+    private static let monthWidth: CGFloat = 50
+
+    /// Month of the days in view; follows the swipe across month boundaries.
+    @State private var visibleMonth: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Metrics.rowSpacing) {
             if service.hasFullAccess {
                 ScrollViewReader { proxy in
-                    VStack(alignment: .leading, spacing: Theme.Metrics.rowSpacing) {
-                        header(proxy)
+                    HStack(alignment: .bottom, spacing: Theme.Metrics.rowSpacing) {
+                        Text(CalendarStrip.monthAbbreviation(of: visibleMonth ?? service.selectedDate))
+                            .font(Theme.Fonts.month)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .frame(width: Self.monthWidth, alignment: .leading)
+                            .contentTransition(.numericText())
+                            .animation(Theme.Animations.standard, value: visibleMonth)
+                            .padding(.bottom, 2)
                         dayStrip
+                        todayButton(proxy)
                     }
                     .onAppear { proxy.scrollTo(service.selectedDate, anchor: .center) }
                 }
@@ -49,42 +61,36 @@ struct CalendarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// Month on the left, a way back to today on the right.
-    private func header(_ proxy: ScrollViewProxy) -> some View {
-        HStack {
-            Text(service.selectedDate.formatted(.dateTime.month(.wide)))
-                .font(Theme.Fonts.month)
-                .foregroundStyle(Theme.Colors.textPrimary)
-            Spacer()
-            if !Calendar.current.isDate(service.selectedDate, inSameDayAs: service.today) {
-                Button {
-                    withAnimation(Theme.Animations.standard) {
-                        service.select(service.today)
-                        proxy.scrollTo(service.today, anchor: .center)
-                    }
-                } label: {
-                    Label("Heute", systemImage: "arrow.uturn.backward")
-                        .font(Theme.Fonts.body)
-                        .foregroundStyle(Theme.Colors.accent)
-                        .padding(.horizontal, Theme.Metrics.capsulePadding)
-                        .frame(height: Theme.Metrics.capsuleHeight - 4)
-                        .background(Theme.Colors.accent.opacity(0.15), in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .transition(.opacity)
+    /// Back to today, at the right edge; dimmed while today is selected and in view.
+    private func todayButton(_ proxy: ScrollViewProxy) -> some View {
+        let isAtToday = Calendar.current.isDate(service.selectedDate, inSameDayAs: service.today)
+            && Calendar.current.isDate(visibleMonth ?? service.today, equalTo: service.today, toGranularity: .month)
+        return Button {
+            withAnimation(Theme.Animations.standard) {
+                service.select(service.today)
+                proxy.scrollTo(service.today, anchor: .center)
             }
+        } label: {
+            Image(systemName: "arrow.uturn.backward")
+                .font(.system(size: Theme.Metrics.iconSize - 2, weight: .semibold))
+                .foregroundStyle(isAtToday ? Theme.Colors.textTertiary : Theme.Colors.accent)
+                .frame(width: Self.dayCircleSize, height: Self.dayCircleSize)
+                .background((isAtToday ? Theme.Colors.fill : Theme.Colors.accent.opacity(0.15)), in: .circle)
+                .contentShape(.circle)
         }
+        .buttonStyle(.plain)
+        .help("Zurück zu heute")
     }
 
     /// Day circles: today filled in accent, the selected day as a ring, past days dimmed.
     private var dayStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 6) {
-                ForEach(days, id: \.self) { date in
+            LazyHStack(spacing: 4) {
+                ForEach(CalendarStrip.days(around: service.today), id: \.self) { date in
                     Button {
                         withAnimation(Theme.Animations.standard) { service.select(date) }
                     } label: {
-                        VStack(spacing: 4) {
+                        VStack(spacing: 3) {
                             Text(date.formatted(.dateTime.weekday(.narrow)).uppercased())
                                 .font(Theme.Fonts.caption)
                                 .foregroundStyle(Theme.Colors.textTertiary)
@@ -98,7 +104,15 @@ struct CalendarView: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
-        .frame(height: Self.dayCircleSize + 20)
+        .onScrollTargetVisibilityChange(idType: Date.self, threshold: 0.6) { visible in
+            visibleMonth = CalendarStrip.visibleMonth(of: visible)
+        }
+        .frame(height: Self.dayCircleSize + 18)
+        .mask(LinearGradient(
+            stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                    .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+            startPoint: .leading, endPoint: .trailing
+        ))
     }
 
     private func dayCircle(_ date: Date) -> some View {
@@ -166,10 +180,6 @@ struct CalendarView: View {
         .frame(maxWidth: .infinity)
         .frame(height: Theme.Metrics.rowHeight + 4)
         .background(Theme.Colors.fill.opacity(0.7), in: .rect(cornerRadius: Self.cardRadius, style: .continuous))
-    }
-
-    private var days: [Date] {
-        (-14...14).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: service.today) }
     }
 
     private func dayColor(_ date: Date) -> Color {
