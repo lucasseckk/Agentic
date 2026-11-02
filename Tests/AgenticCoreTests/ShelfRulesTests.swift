@@ -50,4 +50,15 @@ struct ShelfRulesTests {
         #expect(!ShelfRules.isDirectChild(shelf.appending(path: "sub/a.txt"), of: shelf))
         #expect(!ShelfRules.isDirectChild(shelf.appending(path: ".."), of: shelf))
     }
+
+    @Test func downloadsStopOverTheLimit() {
+        let limit: Int64 = 1000
+        #expect(!ShelfRules.exceedsLimit(expectedBytes: 1000, receivedBytes: 0, limit: limit))
+        #expect(ShelfRules.exceedsLimit(expectedBytes: 1001, receivedBytes: 0, limit: limit))
+        #expect(!ShelfRules.exceedsLimit(expectedBytes: nil, receivedBytes: 1000, limit: limit))
+        #expect(ShelfRules.exceedsLimit(expectedBytes: nil, receivedBytes: 1001, limit: limit))
+        // A server announcing too little does not get past the limit.
+        #expect(ShelfRules.exceedsLimit(expectedBytes: 10, receivedBytes: 1001, limit: limit))
+        #expect(ShelfRules.maxSize == 500 * 1024 * 1024)
+    }
 }
