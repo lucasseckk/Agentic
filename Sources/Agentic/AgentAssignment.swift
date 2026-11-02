@@ -1,13 +1,25 @@
 import AgenticCore
 import Foundation
 
-/// Which agent each agent tab shows. Chosen in the settings later (#13); until then
-/// Agent 1 is Claude and Agent 2 is Codex.
+/// Which agent each agent tab shows, chosen in the settings. By default Agent 1 is
+/// Claude and Agent 2 is Codex; a custom agent is named by the `agent` field of its
+/// bridge messages.
 extension IslandTab {
     var agent: String? {
+        guard let key = agentDefaultsKey, let standard = defaultAgent else { return nil }
+        let value = UserDefaults.standard.string(forKey: key)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return value.isEmpty ? standard : value
+    }
+
+    /// Defaults key of the tab's agent, e.g. "tab.agent1".
+    var agentDefaultsKey: String? {
+        self == .home ? nil : "tab.\(rawValue)"
+    }
+
+    var defaultAgent: String? {
         switch self {
-        case .agent1: UserDefaults.standard.string(forKey: "tab.agent1") ?? "claude"
-        case .agent2: UserDefaults.standard.string(forKey: "tab.agent2") ?? "codex"
+        case .agent1: "claude"
+        case .agent2: "codex"
         case .home: nil
         }
     }

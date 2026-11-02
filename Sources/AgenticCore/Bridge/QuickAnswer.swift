@@ -1,7 +1,7 @@
 import Foundation
 
 /// The answers available from the global shortcuts, applied to the oldest request.
-public enum QuickAnswer: CaseIterable, Sendable {
+public enum QuickAnswer: String, CaseIterable, Sendable {
     case yes
     case no
     case always

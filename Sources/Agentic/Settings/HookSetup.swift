@@ -10,6 +10,8 @@ final class HookSetup {
     let dialect: HookDialect
     let settingsURL: URL
     private(set) var isInstalled = false
+    /// Installed by an older Agentic or for another bridge path.
+    private(set) var needsUpdate = false
     private(set) var lastBackupURL: URL?
     private(set) var errorMessage: String?
 
@@ -29,7 +31,9 @@ final class HookSetup {
     }
 
     func refresh() {
-        isInstalled = HookInstaller.isInstalled(in: currentSettings(), dialect: dialect)
+        let settings = currentSettings()
+        isInstalled = HookInstaller.isInstalled(in: settings, dialect: dialect)
+        needsUpdate = HookInstaller.needsUpdate(in: settings, bridgePath: bridgePath, dialect: dialect)
     }
 
     /// The settings file as it would look after installing, for the preview.
