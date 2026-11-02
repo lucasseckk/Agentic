@@ -1,6 +1,6 @@
 # Agentic
 
-Dynamic Island für macOS, die Agents im Terminal (Claude, Codex, eigene) mit der Notch verbindet. Plan und Regeln: [AGENTS.md](AGENTS.md).
+Dynamic Island für macOS, die Agents im Terminal mit der Notch verbindet.
 
 ## Bauen
 
