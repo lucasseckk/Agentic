@@ -6,7 +6,7 @@ import SwiftUI
 struct CalendarView: View {
     let service: CalendarService
 
-    private static let dayCircleSize: CGFloat = 34
+    private static let dayCircleSize: CGFloat = 28
     private static let cardRadius: CGFloat = 14
 
     var body: some View {
@@ -138,7 +138,7 @@ struct CalendarView: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .lineLimit(1)
-                    .frame(width: 70, alignment: .leading)
+                    .frame(width: 60, alignment: .leading)
                 Text(event.title)
                     .font(Theme.Fonts.title)
                     .foregroundStyle(Theme.Colors.textPrimary)

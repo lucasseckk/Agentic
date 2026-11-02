@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Geometry of the island in screen coordinates (origin bottom-left, like AppKit).
 public struct IslandLayout: Equatable, Sendable {
-    public static let expandedSize = CGSize(width: 840, height: 330)
+    public static let expandedSize = CGSize(width: 630, height: 248)
     /// Size of the floating pill on screens without a notch.
     public static let fallbackNotchSize = CGSize(width: 200, height: 32)
     /// Gap between the menu bar and the floating pill.

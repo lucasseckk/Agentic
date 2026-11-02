@@ -36,26 +36,26 @@ SF Pro (Systemschrift), Monospace = SF Mono.
 
 | Stil | Größe / Gewicht | Verwendung |
 |---|---|---|
-| `title` | 15 pt, semibold | Projektname, Anfrage-Titel, Songtitel, Termintitel |
-| `body` | 13 pt, regular | Status-Text, Interpret, Uhrzeit |
-| `mono` | 13 pt, SF Mono | Befehle und Dateipfade in Anfragen |
-| `tab` | 15 pt, semibold | Tab-Beschriftung |
-| `month` | 30 pt, bold | Monat in der Tagesleiste |
-| `caption` | 11 pt, semibold, Großbuchstaben | Wochentage über den Tageszahlen |
+| `title` | 13 pt, semibold | Projektname, Anfrage-Titel, Songtitel, Termintitel |
+| `body` | 12 pt, regular | Status-Text, Interpret, Uhrzeit |
+| `mono` | 12 pt, SF Mono | Befehle und Dateipfade in Anfragen |
+| `tab` | 13 pt, semibold | Tab-Beschriftung |
+| `month` | 24 pt, bold | Monat in der Tagesleiste |
+| `caption` | 10 pt, semibold, Großbuchstaben | Wochentage über den Tageszahlen |
 
 ## Formen und Abstände
 
 - Eingeklappt: Notch-Höhe, untere Ecken 10 pt, Schultern 6 pt (`NotchShape`), Ohren je 32 pt.
   Darstellung „An Helligkeit anpassen“ (Einstellungen › Allgemein): ab 40 % Helligkeit des
   eingebauten Displays werden die Ohren in Zehntelschritten schmaler (bis 24 pt) und die Ränder
-  weich (bis 5 pt), weil die beleuchtete Menüleiste neben dem Schwarz heller wird. Standard
-  bleibt „Klassisch“.
-- Aufgeklappt: 840 × 330 pt, untere Ecken 38 pt, Schultern 18 pt, Innenabstand 28 pt seitlich
-  und unten, 20 pt zwischen Tab-Leiste und Inhalt.
-- Buttons und Tab-Pillen: Kapselform, Höhe 32 pt, Innenabstand 14 pt horizontal.
-- Cover: 96 × 96 pt, Ecken 16 pt.
-- Listenzeilen: 36 pt hoch, 12 pt Abstand.
-- Symbole (Zahnrad, Steuerung): 17 pt bzw. 20 pt.
+  weich (bis 5 pt), weil die beleuchtete Menüleiste neben dem Schwarz heller wird. Das ist der
+  Standard (PO-Entscheidung, #51); „Klassisch“ bleibt wählbar.
+- Aufgeklappt: 630 × 248 pt, untere Ecken 30 pt, Schultern 14 pt, Innenabstand 20 pt seitlich
+  und unten, 14 pt zwischen Tab-Leiste und Inhalt.
+- Buttons und Tab-Pillen: Kapselform, Höhe 26 pt, Innenabstand 11 pt horizontal.
+- Cover: 72 × 72 pt, Ecken 12 pt.
+- Listenzeilen: 28 pt hoch, 9 pt Abstand.
+- Symbole (Zahnrad, Steuerung): 14 pt bzw. 20 pt.
 - Animationen: Feder `spring(duration: 0.35, bounce: 0.2)` für Auf- und Zuklappen,
   sonst `easeInOut(0.2)`.
 

@@ -9,6 +9,8 @@ public enum IslandAppearance: String, CaseIterable, Sendable {
     case adaptive
 
     public static let defaultsKey = "island.appearance"
+    /// PO decision after trying both on the device (#51).
+    public static let standard = IslandAppearance.adaptive
 
     /// Ear width and edge softness of the collapsed island.
     public struct Style: Equatable, Sendable {

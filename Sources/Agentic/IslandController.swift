@@ -60,7 +60,7 @@ final class IslandController {
     }
 
     private func updateLayout() {
-        let appearance = IslandAppearance(rawValue: UserDefaults.standard.string(forKey: IslandAppearance.defaultsKey) ?? "") ?? .classic
+        let appearance = IslandAppearance(rawValue: UserDefaults.standard.string(forKey: IslandAppearance.defaultsKey) ?? "") ?? .standard
         brightnessMonitor?.isRunning = appearance == .adaptive
         var layout = Self.currentLayout(earWidth: IslandAppearance.Style.classic.earWidth)
         // Only the notch blends into the backlit menu bar; the floating pill keeps its look.
