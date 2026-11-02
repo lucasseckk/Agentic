@@ -1,5 +1,5 @@
 /// Playback state shared by supported music players.
-public enum MusicPlaybackState: Sendable {
+public enum MusicPlaybackState: Equatable, Sendable {
     case playing
     case paused
     case stopped
