@@ -42,8 +42,10 @@ public enum AgenticDefaults {
     /// Settable range for the timeout; agents' hook timeouts cover the upper bound.
     public static let requestTimeoutRange: ClosedRange<TimeInterval> = 30...600
 
+    /// The app's domain. Inside Agentic.app (the app and the bridge next to it) that is
+    /// the standard domain; macOS rejects the own bundle ID as suite name.
     public static var store: UserDefaults {
-        UserDefaults(suiteName: suiteName) ?? .standard
+        Bundle.main.bundleIdentifier == suiteName ? .standard : UserDefaults(suiteName: suiteName) ?? .standard
     }
 
     /// Seconds a request waits for an answer before it is aborted like ESC.

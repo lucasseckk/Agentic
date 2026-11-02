@@ -2,13 +2,15 @@ import AgenticCore
 import SwiftUI
 
 /// Content of an agent tab: waiting requests on top, then all sessions of the agent.
+/// Agent 1 also lists agents that have no tab of their own.
 struct AgentTabView: View {
+    let tab: IslandTab
     let agent: String
     @Environment(IslandModel.self) private var model
 
     var body: some View {
-        let requests = model.hub.requests(forAgent: agent)
-        let sessions = model.hub.tracker.sessions(forAgent: agent)
+        let requests = model.hub.pendingRequests.filter { tab.shows(agent: $0.session.agent) }
+        let sessions = model.hub.tracker.sessions(where: tab.shows(agent:))
         if requests.isEmpty && sessions.isEmpty {
             Text("Keine laufenden Sessions von \(IslandTab.displayName(ofAgent: agent))")
                 .font(Theme.Fonts.body)

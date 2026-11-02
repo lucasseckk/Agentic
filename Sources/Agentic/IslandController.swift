@@ -62,8 +62,8 @@ final class IslandController {
         panel.ignoresMouseEvents = !isInside
         guard model.isExpanded != isInside else { return }
         // Opening with waiting requests shows the tab of the oldest one.
-        if isInside, let oldest = model.hub.pendingRequests.first, let tab = IslandTab.tab(forAgent: oldest.session.agent) {
-            model.selectedTab = tab
+        if isInside, let oldest = model.hub.pendingRequests.first {
+            model.selectedTab = IslandTab.tab(forAgent: oldest.session.agent)
         }
         model.isExpanded = isInside
         if isInside {

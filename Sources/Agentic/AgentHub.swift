@@ -39,10 +39,6 @@ final class AgentHub {
     /// How long the bridge waits before it gives up; both read the shared setting.
     static var requestTimeout: TimeInterval { AgenticDefaults.requestTimeout }
 
-    func requests(forAgent agent: String) -> [PermissionRequest] {
-        pendingRequests.filter { $0.session.agent == agent }
-    }
-
     func respond(to request: PermissionRequest, with decision: PermissionDecision) {
         guard pendingRequests.contains(where: { $0.id == request.id }) else { return }
         pendingRequests.removeAll { $0.id == request.id }

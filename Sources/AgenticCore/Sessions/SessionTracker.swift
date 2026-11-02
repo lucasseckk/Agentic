@@ -119,8 +119,13 @@ public struct SessionTracker: Equatable, Sendable {
 
     /// Sessions of one agent, the ones that need attention first, then the newest.
     public func sessions(forAgent agent: String) -> [SessionState] {
+        sessions { $0 == agent }
+    }
+
+    /// Sessions of the agents `includesAgent` accepts, sorted like `sessions(forAgent:)`.
+    public func sessions(where includesAgent: (String) -> Bool) -> [SessionState] {
         sessions.values
-            .filter { $0.info.agent == agent }
+            .filter { includesAgent($0.info.agent) }
             .sorted { lhs, rhs in
                 let order: (SessionStatus) -> Int = { [.waiting: 0, .timedOut: 1, .working: 2, .idle: 3][$0]! }
                 return (order(lhs.status), rhs.updatedAt) < (order(rhs.status), lhs.updatedAt)

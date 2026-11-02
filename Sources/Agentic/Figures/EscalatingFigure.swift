@@ -10,6 +10,7 @@ struct EscalatingFigure: View {
     var pixelSize: CGFloat = 1.75
 
     var body: some View {
+        let agentColor = CustomAgent.saved.first { $0.id == agent }?.swiftUIColor
         TimelineView(.animation(minimumInterval: 1 / 30)) { context in
             let elapsed = context.date.timeIntervalSince(since)
             let timeout = AgenticDefaults.requestTimeout
@@ -19,7 +20,10 @@ struct EscalatingFigure: View {
                 if let figure = PixelFigure.forAgent(agent) {
                     pixelFigure(figure, stage: stage, time: context.date.timeIntervalSinceReferenceDate)
                 } else {
-                    ExclamationMark(stage: stage, time: context.date.timeIntervalSinceReferenceDate)
+                    ExclamationMark(
+                        stage: stage, time: context.date.timeIntervalSinceReferenceDate,
+                        agentColor: agentColor
+                    )
                 }
             }
             .offset(x: leaving * 24)
@@ -59,10 +63,12 @@ struct EscalatingFigure: View {
     }
 }
 
-/// Fallback for custom agents: an exclamation mark that pulses faster and turns redder.
+/// Fallback for custom agents: an exclamation mark in the agent's colour that pulses
+/// faster and turns redder.
 private struct ExclamationMark: View {
     let stage: EscalationStage
     let time: TimeInterval
+    let agentColor: Color?
 
     var body: some View {
         let period: TimeInterval = switch stage {
@@ -80,7 +86,7 @@ private struct ExclamationMark: View {
 
     private var color: Color {
         switch stage {
-        case .happy: Theme.Colors.statusYellow
+        case .happy: agentColor ?? Theme.Colors.statusYellow
         case .impatient: Color(red: 1, green: 0.6, blue: 0.2)
         case .angry, .leaving: Theme.Colors.statusRed
         }

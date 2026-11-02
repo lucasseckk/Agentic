@@ -7,6 +7,7 @@ struct IslandView: View {
     // Redraw tab titles and contents when the assignment changes in the settings.
     @AppStorage("tab.agent1") private var agent1 = "claude"
     @AppStorage("tab.agent2") private var agent2 = "codex"
+    @AppStorage(CustomAgent.defaultsKey) private var customAgents = Data()
 
     private var shoulderRadius: CGFloat {
         model.isExpanded ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius
@@ -81,8 +82,8 @@ struct IslandView: View {
 
     /// Agent tabs count their sessions, yellow while one of them waits for an answer.
     private func counter(for tab: IslandTab) -> (value: Int, color: Color)? {
-        guard let agent = tab.agent else { return nil }
-        let sessions = model.hub.tracker.sessions(forAgent: agent)
+        guard tab != .home else { return nil }
+        let sessions = model.hub.tracker.sessions(where: tab.shows(agent:))
         guard !sessions.isEmpty else { return nil }
         let waiting = sessions.contains { $0.status == .waiting }
         return (sessions.count, waiting ? Theme.Colors.statusYellow : Theme.Colors.textTertiary)
@@ -103,7 +104,7 @@ private struct TabPlaceholder: View {
         switch tab {
         case .agent1, .agent2:
             if let agent = tab.agent {
-                AgentTabView(agent: agent)
+                AgentTabView(tab: tab, agent: agent)
             }
         case .home:
             HomeView()
