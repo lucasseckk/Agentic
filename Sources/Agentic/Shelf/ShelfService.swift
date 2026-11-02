@@ -220,10 +220,12 @@ final class ShelfService: NSObject {
     ) throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let fallbackName = source.lastPathComponent.isEmpty ? "Datei" : source.lastPathComponent
-        let name = (preferredName?.isEmpty == false ? preferredName : fallbackName) ?? fallbackName
+        // Names from outside are reduced to one plain filename, and the result is checked
+        // once more, so nothing lands outside the shelf (#85).
+        let name = ShelfRules.safeFilename(preferredName?.isEmpty == false ? preferredName : source.lastPathComponent)
         let existing = Set((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [])
         let destination = directory.appending(path: ShelfRules.uniqueFilename(name, existingNames: existing))
+        guard ShelfRules.isDirectChild(destination, of: directory) else { throw CocoaError(.fileWriteInvalidFileName) }
         try fileManager.copyItem(at: source, to: destination)
         let now = Date()
         try fileManager.setAttributes([.creationDate: now, .modificationDate: now], ofItemAtPath: destination.path)
