@@ -68,19 +68,22 @@ final class ShelfService: NSObject {
         removeExpiredFiles()
         reloadFiles()
         clipboardTimer = Timer.scheduledTimer(
-            timeInterval: 0.5,
+            timeInterval: 1,
             target: self,
             selector: #selector(checkPasteboard),
             userInfo: nil,
             repeats: true
         )
         cleanupTimer = Timer.scheduledTimer(
-            timeInterval: 1,
+            timeInterval: 10,
             target: self,
             selector: #selector(cleanupFiles),
             userInfo: nil,
             repeats: true
         )
+        // Let macOS bundle the wake-ups with others instead of waking just for these (#86).
+        clipboardTimer?.tolerance = 0.3
+        cleanupTimer?.tolerance = 3
     }
 
     func copyAgain(_ entry: ClipboardEntry) {
@@ -257,7 +260,10 @@ final class ShelfService: NSObject {
         for file in files where file.expiresAt <= now {
             try? FileManager.default.removeItem(at: file.url)
         }
-        files.removeAll { $0.expiresAt <= now }
+        // Only touch the observed list when something expired, so views are not redrawn for nothing.
+        if files.contains(where: { $0.expiresAt <= now }) {
+            files.removeAll { $0.expiresAt <= now }
+        }
     }
 
     /// Size of a file, or of all files in a folder.
