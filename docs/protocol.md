@@ -39,6 +39,9 @@ Der Agent sendet eine Anfrage und hält die Verbindung offen, bis die App antwor
 - `id` ist eine UUID, die der Agent selbst erzeugt.
 - `options` ist leer bei einer Berechtigungsanfrage. Bei einer Auswahlfrage stehen dort
   die Antwortmöglichkeiten, die die Island als Buttons zeigt.
+- `alwaysAllowScope` (optional) beschreibt, was „Immer erlauben“ dauerhaft speichern würde,
+  z. B. `Bash(npm test:*) · dieses Projekt (lokal)`. Fehlt das Feld, bietet die Island
+  „Immer“ nicht an, und `allowAlways` wirkt wie `allow`.
 
 Die App antwortet mit genau einer Zeile:
 
@@ -72,7 +75,15 @@ Die Hook-Adapter richtet die App in den Einstellungen ein (Claude: `~/.claude/se
 Codex: `~/.codex/hooks.json`, danach in Codex `/hooks` vertrauen). Unterschiede: Claude
 bricht beim Timeout wie ESC ab (`interrupt`) und speichert „Immer erlauben“ als Regel;
 Codex kennt beides nicht – dort lehnt Agentic beim Timeout mit der Bitte ab, anzuhalten,
-und „Immer erlauben“ erlaubt einmal. Auswahlfragen beantwortet die Island nur für Claude.
+und „Immer“ wird nicht angeboten. Auswahlfragen beantwortet die Island nur für Claude.
+
+„Immer erlauben“ bei Claude (#78): Der Hook prüft Claudes `permission_suggestions` und
+übernimmt nur `addRules` mit `behavior: allow` für genau das angefragte Werkzeug und ein
+bekanntes Ziel (`session`, `localSettings`, `projectSettings`, `userSettings`). Dauerhafte
+Regeln brauchen einen konkreten Inhalt (nicht nur `*`); ein ganzes Werkzeug gibt es nur für
+die Sitzung. Alles andere (`setMode`, `addDirectories`, fremde Werkzeuge) wird verworfen.
+Ohne gültigen Vorschlag gilt für lesende Werkzeuge (Read, Grep, WebFetch …) das Werkzeug für
+die Sitzung, sonst wird „Immer“ nicht angeboten. Die Island zeigt die Regel vor dem Klick.
 
 `request` und `send` geben die Entscheidung als JSON auf stdout aus, z. B.
 `{"type":"allow"}`.

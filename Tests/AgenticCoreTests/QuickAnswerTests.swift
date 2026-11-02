@@ -11,7 +11,13 @@ struct QuickAnswerTests {
     @Test func permissionAnswers() {
         #expect(QuickAnswer.yes.decision(for: permission) == .allow)
         #expect(QuickAnswer.no.decision(for: permission) == .deny)
-        #expect(QuickAnswer.always.decision(for: permission) == .allowAlways)
+        #expect(QuickAnswer.always.decision(for: permission) == nil)
+    }
+
+    @Test func alwaysNeedsACheckedRule() {
+        var scoped = permission
+        scoped.alwaysAllowScope = "Bash(ls) · nur diese Sitzung"
+        #expect(QuickAnswer.always.decision(for: scoped) == .allowAlways)
     }
 
     @Test func questionAnswers() {

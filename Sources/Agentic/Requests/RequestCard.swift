@@ -82,10 +82,15 @@ struct RequestCard: View {
         HStack(spacing: 6) {
             if request.isQuestion {
                 TextActionButton("Ablehnen") { onDecision(.deny) }
-            } else {
-                TextActionButton("Immer erlauben") { onDecision(.allowAlways) }
+            } else if let scope = request.alwaysAllowScope {
+                TextActionButton("Immer erlauben: \(scope)") { onDecision(.allowAlways) }
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(scope)
             }
-            Text("·").foregroundStyle(Theme.Colors.textTertiary)
+            if request.isQuestion || request.alwaysAllowScope != nil {
+                Text("·").foregroundStyle(Theme.Colors.textTertiary)
+            }
             TextActionButton("Begründung …") { isEditingReason.toggle() }
             Spacer(minLength: 8)
             TimelineView(.periodic(from: .now, by: 1)) { context in

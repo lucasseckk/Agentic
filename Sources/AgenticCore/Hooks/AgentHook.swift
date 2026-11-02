@@ -94,21 +94,24 @@ public enum AgentHook {
         _ hook: [String: Any], dialect: HookDialect, toolName: String, toolInput: [String: Any],
         session: SessionInfo, client: BridgeClient, timeout: TimeInterval
     ) -> Data? {
-        let request = PermissionRequest(session: session, title: toolName, detail: summary(of: toolInput))
+        // Checked once here, so the island shows exactly what is applied below.
+        let alwaysAllow = dialect.supportsPermissionUpdates
+            ? AlwaysAllowScope.from(suggestions: hook["permission_suggestions"], toolName: toolName) : nil
+        let request = PermissionRequest(
+            session: session, title: toolName, detail: summary(of: toolInput), alwaysAllowScope: alwaysAllow?.title
+        )
         let decision: [String: Any]
         do {
             switch try client.ask(request, timeout: timeout) {
             case .allow:
                 decision = ["behavior": "allow"]
-            case .allowAlways where !dialect.supportsPermissionUpdates:
-                decision = ["behavior": "allow"]
             case .allowAlways:
-                // Claude Code's own "don't ask again" suggestion, else the whole tool for this session.
-                let suggestions = hook["permission_suggestions"] as? [Any] ?? []
-                let fallback: [Any] = [[
-                    "type": "addRules", "rules": [["toolName": toolName]], "behavior": "allow", "destination": "session",
-                ]]
-                decision = ["behavior": "allow", "updatedPermissions": suggestions.isEmpty ? fallback : suggestions]
+                // Without a checked rule (Codex, or nothing valid suggested) only this once.
+                if let alwaysAllow {
+                    decision = ["behavior": "allow", "updatedPermissions": alwaysAllow.permissionUpdates]
+                } else {
+                    decision = ["behavior": "allow"]
+                }
             case .denyWithReason(let reason):
                 decision = ["behavior": "deny", "message": reason]
             case .deny, .choose:

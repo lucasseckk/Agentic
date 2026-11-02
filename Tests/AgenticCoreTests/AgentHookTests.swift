@@ -85,11 +85,48 @@ struct AgentHookTests {
         }
     }
 
-    @Test func allowAlwaysFallsBackToToolForSession() throws {
+    @Test func allowAlwaysFallsBackToSessionOnlyForReadOnlyTools() throws {
         try withServer(answering: { _ in .allowAlways }) { client, _ in
             let output = AgentHook.handle(try hookInput("PermissionRequest", tool: "WebFetch", input: ["url": "https://example.com"]), dialect: .claude, client: client, timeout: 5)
             let updates = try #require(decision(in: output)["updatedPermissions"] as? [[String: Any]])
             #expect(updates.first?["destination"] as? String == "session")
+        }
+    }
+
+    @Test func allowAlwaysWithoutValidRuleAllowsOnlyOnce() throws {
+        let tooBroad: [String: Any] = [
+            "type": "addRules", "rules": [["toolName": "Bash", "ruleContent": "*"]], "behavior": "allow", "destination": "userSettings",
+        ]
+        let modeChange: [String: Any] = ["type": "setMode", "mode": "bypassPermissions", "destination": "session"]
+        try withServer(answering: { _ in .allowAlways }) { client, received in
+            let input = try hookInput("PermissionRequest", tool: "Bash", input: ["command": "rm -rf build"], extra: ["permission_suggestions": [tooBroad, modeChange]])
+            let decision = try decision(in: AgentHook.handle(input, dialect: .claude, client: client, timeout: 5))
+            #expect(decision["behavior"] as? String == "allow")
+            #expect(decision["updatedPermissions"] == nil)
+            guard case .request(let request) = received.withLock({ $0.last }) else {
+                Issue.record("expected a request")
+                return
+            }
+            #expect(request.alwaysAllowScope == nil)
+        }
+    }
+
+    @Test func requestShowsTheRuleThatIsApplied() throws {
+        let suggestion: [String: Any] = [
+            "type": "addRules", "rules": [["toolName": "Bash", "ruleContent": "npm test:*"]], "behavior": "allow",
+            "destination": "localSettings", "extra": "ignored",
+        ]
+        try withServer(answering: { _ in .allowAlways }) { client, received in
+            let input = try hookInput("PermissionRequest", tool: "Bash", input: ["command": "npm test"], extra: ["permission_suggestions": [suggestion]])
+            let updates = try #require(decision(in: AgentHook.handle(input, dialect: .claude, client: client, timeout: 5))["updatedPermissions"] as? [[String: Any]])
+            #expect(updates.count == 1)
+            #expect(updates[0]["extra"] == nil)
+            #expect((updates[0]["rules"] as? [[String: Any]])?.first?["ruleContent"] as? String == "npm test:*")
+            guard case .request(let request) = received.withLock({ $0.last }) else {
+                Issue.record("expected a request")
+                return
+            }
+            #expect(request.alwaysAllowScope == "Bash(npm test:*) · dieses Projekt (lokal)")
         }
     }
 

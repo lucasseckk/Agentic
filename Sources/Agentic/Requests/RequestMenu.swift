@@ -28,6 +28,15 @@ struct RequestMenu: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
+                    // What "Immer" would store, visible before the button or shortcut is used.
+                    if let scope = request.alwaysAllowScope {
+                        Text("Immer: \(scope)")
+                            .font(Theme.Fonts.caption)
+                            .foregroundStyle(Theme.Colors.textTertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(scope)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
@@ -101,8 +110,10 @@ struct RequestMenu: View {
             } else {
                 Button("Nein") { onDecision(.deny) }
                     .buttonStyle(CapsuleButtonStyle(background: Theme.Colors.fill))
-                Button("Immer") { onDecision(.allowAlways) }
-                    .buttonStyle(CapsuleButtonStyle(background: Theme.Colors.fill))
+                if request.alwaysAllowScope != nil {
+                    Button("Immer") { onDecision(.allowAlways) }
+                        .buttonStyle(CapsuleButtonStyle(background: Theme.Colors.fill))
+                }
                 Button("Ja") { onDecision(.allow) }
                     .buttonStyle(CapsuleButtonStyle(background: Theme.Colors.accent))
             }
