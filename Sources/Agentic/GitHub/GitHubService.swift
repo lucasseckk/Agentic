@@ -12,6 +12,13 @@ final class GitHubService {
     private(set) var message: String?
 
     var unreadCount: Int { items.count(where: \.isUnread) }
+    /// Merges not yet shown below the notch, oldest first (#54).
+    private(set) var pendingMerges: [MergeNotice] = []
+    @ObservationIgnored private var announcedMerges: Set<String> = []
+    /// Merges from before the app started stay quiet. `AGENTIC_MERGES_SINCE=<ISO 8601>`
+    /// moves that point back, e.g. to check the notice.
+    @ObservationIgnored private let startDate = ProcessInfo.processInfo.environment["AGENTIC_MERGES_SINCE"]
+        .flatMap { try? Date($0, strategy: .iso8601) } ?? .now
 
     /// Opening the tab refreshes at most this often; the search API allows 30 requests a
     /// minute and each refresh makes four.
@@ -20,6 +27,29 @@ final class GitHubService {
 
     init() {
         Task { [weak self] in await self?.refreshPeriodically() }
+        Task { [weak self] in await self?.watchMerges() }
+    }
+
+    /// Removes the merge shown below the notch, after a few seconds or a click.
+    func dismissMerge(_ merge: MergeNotice) {
+        pendingMerges.removeAll { $0.id == merge.id }
+    }
+
+    /// Looks for new merges every minute, so the notice comes soon after the merge. One
+    /// search request a minute stays well below the limit next to the feed refresh.
+    private func watchMerges() async {
+        while !Task.isCancelled {
+            if let merges = try? await GitHubClient().fetchMerges() {
+                let new = MergeNotice.new(in: merges, since: startDate, announced: announcedMerges)
+                announcedMerges.formUnion(new.map(\.id))
+                pendingMerges.append(contentsOf: new)
+            }
+            do {
+                try await Task.sleep(for: .seconds(60))
+            } catch {
+                return
+            }
+        }
     }
 
     /// Refreshes unless the last refresh was less than a minute ago.
@@ -74,6 +104,10 @@ private struct GitHubClient: Sendable {
             GitHubFeed.parseSearchResults(payloads.3, kindOverride: .mention),
             GitHubFeed.parseSearchResults(payloads.4),
         ])
+    }
+
+    func fetchMerges() async throws -> [MergeNotice] {
+        try await MergeNotice.parse(search(MergeNotice.searchQuery, token: authToken()))
     }
 
     private func search(_ query: String, token: String) async throws -> Data {

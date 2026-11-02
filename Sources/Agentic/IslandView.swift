@@ -57,11 +57,11 @@ struct IslandView: View {
                     }
                 )
                 .id(oldest.id)
-                .padding(.top, model.layout.notch.height + 4)
-                .padding(.horizontal, Theme.Metrics.menuPadding + shoulderRadius)
-                .padding(.bottom, Theme.Metrics.menuPadding - 4)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
+                .modifier(MenuPlacement(notchHeight: model.layout.notch.height, shoulderRadius: shoulderRadius))
+            } else if model.showsMenu, let merge = model.mergeNotice {
+                MergeNoticeView(merge: merge) { model.githubService.dismissMerge(merge) }
+                    .id(merge.id)
+                    .modifier(MenuPlacement(notchHeight: model.layout.notch.height, shoulderRadius: shoulderRadius))
             } else if model.showsSides {
                 collapsedSides
                     .padding(.horizontal, shoulderRadius)
@@ -157,6 +157,21 @@ struct IslandView: View {
         } else if tab.isAgentTab, let agent = tab.agent, let dialect = HookMaintenance.dialect(forAgent: agent) {
             HookRefreshButton(dialect: dialect, maintenance: model.hookMaintenance)
         }
+    }
+}
+
+/// Places request menu and merge notice below the notch.
+private struct MenuPlacement: ViewModifier {
+    let notchHeight: CGFloat
+    let shoulderRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, notchHeight + 4)
+            .padding(.horizontal, Theme.Metrics.menuPadding + shoulderRadius)
+            .padding(.bottom, Theme.Metrics.menuPadding - 4)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
     }
 }
 
