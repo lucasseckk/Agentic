@@ -9,12 +9,23 @@ public struct SessionInfo: Codable, Equatable, Sendable {
     public var cwd: String
     /// Terminal device of the session, e.g. "/dev/ttys003", to bring its window forward.
     public var tty: String?
+    /// What the island calls the session, e.g. "Agentic · main". Optional; without it the
+    /// island shows the last path component of `cwd`.
+    public var label: String?
 
-    public init(agent: String, sessionID: String, cwd: String, tty: String? = nil) {
+    public init(agent: String, sessionID: String, cwd: String, tty: String? = nil, label: String? = nil) {
         self.agent = agent
         self.sessionID = sessionID
         self.cwd = cwd
         self.tty = tty
+        self.label = label
+    }
+
+    /// The label, else the working directory's name, else the agent.
+    public var displayName: String {
+        if let label, !label.isEmpty { return label }
+        let name = URL(filePath: cwd).lastPathComponent
+        return name.isEmpty || name == "/" ? agent : name
     }
 }
 
