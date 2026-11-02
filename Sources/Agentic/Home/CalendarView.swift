@@ -71,12 +71,19 @@ struct CalendarView: View {
                 proxy.scrollTo(service.today, anchor: .center)
             }
         } label: {
-            Image(systemName: "arrow.uturn.backward")
-                .font(.system(size: Theme.Metrics.iconSize - 2, weight: .semibold))
-                .foregroundStyle(isAtToday ? Theme.Colors.textTertiary : Theme.Colors.accent)
-                .frame(width: Self.dayCircleSize, height: Self.dayCircleSize)
-                .background((isAtToday ? Theme.Colors.fill : Theme.Colors.accent.opacity(0.15)), in: .circle)
-                .contentShape(.circle)
+            // Labelled like the weekdays above the day circles, in the arrow's colour.
+            let color = isAtToday ? Theme.Colors.textTertiary : Theme.Colors.accent
+            VStack(spacing: 3) {
+                Text("Heute")
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(color)
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: Theme.Metrics.iconSize - 2, weight: .semibold))
+                    .foregroundStyle(color)
+                    .frame(width: Self.dayCircleSize, height: Self.dayCircleSize)
+                    .background((isAtToday ? Theme.Colors.fill : Theme.Colors.accent.opacity(0.15)), in: .circle)
+            }
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .help("Zurück zu heute")
