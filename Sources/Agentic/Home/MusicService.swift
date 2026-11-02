@@ -25,7 +25,7 @@ final class MusicService: NSObject {
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(reloadFromNotification),
+            selector: #selector(sourceMayHaveChanged),
             name: UserDefaults.didChangeNotification,
             object: nil
         )
@@ -41,11 +41,22 @@ final class MusicService: NSObject {
     func next() { run("next track") }
     func previous() { run("previous track") }
 
+    /// Any defaults write lands here; only a new music source needs the AppleScript round trip.
+    @ObservationIgnored private var loadedSource: String?
+
+    @objc nonisolated private func sourceMayHaveChanged() {
+        Task { @MainActor [weak self] in
+            guard let self, UserDefaults.standard.string(forKey: MusicSource.defaultsKey) != self.loadedSource else { return }
+            self.reload()
+        }
+    }
+
     @objc nonisolated private func reloadFromNotification() {
         Task { @MainActor [weak self] in self?.reload() }
     }
 
     private func reload() {
+        loadedSource = UserDefaults.standard.string(forKey: MusicSource.defaultsKey)
         guard showsSpotify, isSpotifyRunning else {
             clear()
             return
