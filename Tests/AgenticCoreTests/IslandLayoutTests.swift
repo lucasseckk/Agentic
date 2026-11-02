@@ -16,8 +16,18 @@ struct IslandLayoutTests {
     @Test func usesCenteredFallbackWithoutNotch() {
         let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: nil, auxiliaryTopRightArea: nil)
         #expect(layout.notch.midX == screen.midX)
-        #expect(layout.notch.maxY == screen.maxY)
+        #expect(layout.notch.maxY == screen.maxY - IslandLayout.floatingGap)
         #expect(layout.notch.size == IslandLayout.fallbackNotchSize)
+        #expect(layout.isFloating)
+    }
+
+    @Test func floatingPillHangsBelowMenuBar() {
+        let external = CGRect(x: 1710, y: -200, width: 2560, height: 1440)
+        let layout = IslandLayout(screenFrame: external, auxiliaryTopLeftArea: nil, auxiliaryTopRightArea: nil, menuBarHeight: 25)
+        #expect(layout.notch.maxY == external.maxY - 25 - IslandLayout.floatingGap)
+        #expect(layout.notch.midX == external.midX)
+        #expect(layout.expandedRect.maxY == layout.notch.maxY)
+        #expect(!IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right).isFloating)
     }
 
     @Test func collapsedRectMatchesNotchWithoutSideContent() {
