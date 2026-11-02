@@ -129,7 +129,7 @@ private struct TabPlaceholder: View {
         case .github:
             ComingSoon(title: "GitHub", detail: "Neueste PRs, Issues und Erwähnungen (#37)")
         case .shelf:
-            ComingSoon(title: "Ablage", detail: "Zwischenablage und Datei-Ablage (#38)")
+            ShelfView()
         case .home:
             HomeView()
         }
