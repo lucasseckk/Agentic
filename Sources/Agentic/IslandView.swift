@@ -4,6 +4,9 @@ import SwiftUI
 /// The island inside the panel: collapsed around the notch, expanded with tabs.
 struct IslandView: View {
     @Bindable var model: IslandModel
+    // Redraw tab titles and contents when the assignment changes in the settings.
+    @AppStorage("tab.agent1") private var agent1 = "claude"
+    @AppStorage("tab.agent2") private var agent2 = "codex"
 
     private var shoulderRadius: CGFloat {
         model.isExpanded ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius

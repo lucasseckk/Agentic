@@ -15,7 +15,9 @@ final class CalendarService: NSObject {
     private(set) var selectedDate = Calendar.current.startOfDay(for: Date())
     private(set) var today = Calendar.current.startOfDay(for: Date())
 
-    @ObservationIgnored private let eventStore = EKEventStore()
+    /// One store for the app; the settings list its calendars too.
+    static let eventStore = EKEventStore()
+    @ObservationIgnored private var eventStore: EKEventStore { Self.eventStore }
 
     override init() {
         super.init()
@@ -24,6 +26,10 @@ final class CalendarService: NSObject {
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil
+        )
+        // The calendar selection in the settings.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(reloadFromNotification), name: UserDefaults.didChangeNotification, object: nil
         )
         Task { await requestAccess() }
     }

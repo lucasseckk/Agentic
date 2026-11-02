@@ -4,8 +4,9 @@ import Foundation
 /// `settings.json`, Codex's `hooks.json`) without touching other settings or hooks.
 /// Agentic's entries are recognized by their command.
 public enum HookInstaller {
-    /// Longer than the island's timeout, so the bridge decides, not Claude Code.
-    static var requestTimeout: Int { Int(AgenticDefaults.requestTimeout) + 20 }
+    /// Longer than the longest settable island timeout, so the bridge decides, not the
+    /// agent, and changing the timeout needs no reinstall.
+    static let requestTimeout = Int(AgenticDefaults.requestTimeoutRange.upperBound) + 20
     /// Events that only report status and must not slow Claude Code down.
     static let statusEvents = ["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"]
     /// Events that may wait for an answer from the island.
@@ -25,6 +26,15 @@ public enum HookInstaller {
                 (group["hooks"] as? [[String: Any]] ?? []).contains { isAgenticHook($0, dialect: dialect) }
             }
         }
+    }
+
+    /// Installed, but written by an older Agentic (e.g. with a shorter hook timeout).
+    public static func needsUpdate(in settings: Data?, bridgePath: String, dialect: HookDialect) -> Bool {
+        guard isInstalled(in: settings, dialect: dialect),
+              let current = try? object(from: settings),
+              let updated = try? object(from: install(into: settings, bridgePath: bridgePath, dialect: dialect))
+        else { return false }
+        return !NSDictionary(dictionary: current).isEqual(to: updated)
     }
 
     /// Returns the settings with Agentic's hooks for `bridgePath`, replacing older ones.

@@ -39,6 +39,8 @@ public enum AgenticDefaults {
     public static let suiteName = "io.github.lucasseckk.Agentic"
     public static let requestTimeoutKey = "requestTimeout"
     public static let defaultRequestTimeout: TimeInterval = 180
+    /// Settable range for the timeout; agents' hook timeouts cover the upper bound.
+    public static let requestTimeoutRange: ClosedRange<TimeInterval> = 30...600
 
     public static var store: UserDefaults {
         UserDefaults(suiteName: suiteName) ?? .standard
@@ -47,6 +49,6 @@ public enum AgenticDefaults {
     /// Seconds a request waits for an answer before it is aborted like ESC.
     public static var requestTimeout: TimeInterval {
         let value = store.double(forKey: requestTimeoutKey)
-        return value > 0 ? value : defaultRequestTimeout
+        return value > 0 ? min(max(value, requestTimeoutRange.lowerBound), requestTimeoutRange.upperBound) : defaultRequestTimeout
     }
 }

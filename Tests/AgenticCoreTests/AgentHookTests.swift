@@ -213,7 +213,7 @@ struct HookInstallerTests {
         let permission = try #require(hooks(in: data)["PermissionRequest"]?.first)
         let handler = try #require((permission["hooks"] as? [[String: Any]])?.first)
         #expect(handler["command"] as? String == "'\(bridge)' claude-hook")
-        #expect(handler["timeout"] as? Int == 200)
+        #expect(handler["timeout"] as? Int == 620)
     }
 
     @Test func keepsOtherSettingsAndHooks() throws {

@@ -1,16 +1,14 @@
 import AgenticCore
 import SwiftUI
 
-/// Settings window. Only the hook setup exists so far; the full window follows in #13.
-struct SettingsView: View {
+/// Hook setup for Claude Code and Codex, each with a preview before writing.
+struct HookSettings: View {
     var body: some View {
         Form {
             HookSection(dialect: .claude)
             HookSection(dialect: .codex)
         }
         .formStyle(.grouped)
-        .frame(width: 480)
-        .onAppear { NSApp.activate() }
     }
 }
 
@@ -30,8 +28,8 @@ private struct HookSection: View {
     var body: some View {
         Section(setup.dialect == .claude ? "Claude Code" : "Codex") {
             LabeledContent("Hooks") {
-                Text(setup.isInstalled ? "eingerichtet" : "nicht eingerichtet")
-                    .foregroundStyle(setup.isInstalled ? .green : .secondary)
+                Text(setup.needsUpdate ? "Aktualisierung empfohlen" : setup.isInstalled ? "eingerichtet" : "nicht eingerichtet")
+                    .foregroundStyle(setup.needsUpdate ? .orange : setup.isInstalled ? .green : .secondary)
             }
             HStack {
                 Button(setup.isInstalled ? "Hooks aktualisieren …" : "Hooks einrichten …") { pendingChange = .install }
