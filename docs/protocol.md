@@ -22,8 +22,9 @@ Fire-and-forget: senden, Verbindung schließen.
 |---|---|
 | `session.agent` | `claude`, `codex` oder der Name eines eigenen Agents |
 | `session.sessionID` | eindeutig pro laufender Session |
-| `session.cwd` | Arbeitsverzeichnis; der letzte Ordner ist der Projektname |
+| `session.cwd` | Arbeitsverzeichnis |
 | `session.tty` | optional, Terminal-Gerät wie `/dev/ttys003`; damit holt ein Klick das Fenster nach vorne |
+| `session.label` | optional, Name der Session in der Island, z. B. `Agentic · main`. Bridge und Hooks setzen ihn automatisch auf „Repo · Branch“, wenn `cwd` in einem Git-Checkout liegt (Worktrees heißen wie ihr Haupt-Repo); sonst zeigt die Island den letzten Ordner von `cwd`. Eigene Agents können ihn mit `--label` selbst setzen |
 | `kind` | `started`, `promptSubmitted`, `toolStarted`, `stopped`, `ended` |
 | `detail` | optional, z. B. der Tool-Name bei `toolStarted` |
 
@@ -60,8 +61,8 @@ Terminal), regeln die Hook-Adapter (#6, #7).
 ## agentic-bridge
 
 ```sh
-agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT]
-agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT] \
+agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT] [--label NAME]
+agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT] [--label NAME] \
                        [--option TEXT]... [--timeout SECONDS]
 agentic-bridge send    [--timeout SECONDS] < nachricht.json
 agentic-bridge claude-hook | codex-hook        # Hook-Adapter, JSON des Agents auf stdin

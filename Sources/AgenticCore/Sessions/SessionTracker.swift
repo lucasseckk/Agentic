@@ -53,7 +53,10 @@ public struct SessionTracker: Equatable, Sendable {
             return
         }
         var session = sessions[id] ?? SessionState(info: event.session, status: .idle, startedAt: event.date, updatedAt: event.date)
+        // Events without a label (e.g. "stopped") keep the name found earlier.
+        let label = event.session.label ?? session.info.label
         session.info = event.session
+        session.info.label = label
         session.updatedAt = event.date
         // Any activity means the user continued in the terminal.
         unseenTimeouts.remove(id)

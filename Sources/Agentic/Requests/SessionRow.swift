@@ -39,10 +39,7 @@ struct SessionRow: View {
         .help("Terminal-Fenster nach vorne holen")
     }
 
-    private var projectName: String {
-        let name = URL(filePath: session.info.cwd).lastPathComponent
-        return name.isEmpty || name == "/" ? session.info.agent : name
-    }
+    private var projectName: String { session.info.displayName }
 
     private var statusColor: Color {
         switch session.status {

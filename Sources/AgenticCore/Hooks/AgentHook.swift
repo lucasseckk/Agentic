@@ -35,9 +35,13 @@ public enum AgentHook {
               let eventName = hook["hook_event_name"] as? String,
               let sessionID = hook["session_id"] as? String
         else { return nil }
-        let session = SessionInfo(agent: dialect.agent, sessionID: sessionID, cwd: hook["cwd"] as? String ?? "", tty: ControllingTerminal.path)
+        let cwd = hook["cwd"] as? String ?? ""
         let toolName = hook["tool_name"] as? String ?? ""
         let toolInput = hook["tool_input"] as? [String: Any] ?? [:]
+        // Sessions started outside a repository are named after the repository they work in.
+        let label = GitRepository.label(forDirectory: cwd)
+            ?? workingDirectory(of: toolInput, cwd: cwd).flatMap(GitRepository.label(forDirectory:))
+        let session = SessionInfo(agent: dialect.agent, sessionID: sessionID, cwd: cwd, tty: ControllingTerminal.path, label: label)
 
         switch eventName {
         case "SessionStart":
@@ -59,6 +63,25 @@ public enum AgentHook {
             break
         }
         return nil
+    }
+
+    /// The directory a tool works in: the folder of a file it touches, or the target of a
+    /// leading `cd` in a shell command.
+    static func workingDirectory(of toolInput: [String: Any], cwd: String) -> String? {
+        for key in ["file_path", "notebook_path", "path"] {
+            if let path = toolInput[key] as? String, !path.isEmpty {
+                return URL(filePath: expand(path, cwd: cwd)).deletingLastPathComponent().path
+            }
+        }
+        guard let command = toolInput["command"] as? String,
+              let match = command.firstMatch(of: /(?:^|&&|;|\|\|)\s*cd\s+["']?([^\s"';&|]+)/)
+        else { return nil }
+        return expand(String(match.1), cwd: cwd)
+    }
+
+    private static func expand(_ path: String, cwd: String) -> String {
+        let expanded = (path as NSString).expandingTildeInPath
+        return expanded.hasPrefix("/") ? expanded : URL(filePath: cwd).appending(path: expanded).path
     }
 
     private static func report(_ kind: SessionEvent.Kind, detail: String? = nil, session: SessionInfo, client: BridgeClient) {

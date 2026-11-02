@@ -6,8 +6,8 @@ import Foundation
 
 let usage = """
     Usage:
-      agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT] [--tty DEV]
-      agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT]
+      agentic-bridge event   --agent A --session S --cwd DIR --kind KIND [--detail TEXT] [--tty DEV] [--label NAME]
+      agentic-bridge request --agent A --session S --cwd DIR --title TEXT [--detail TEXT] [--label NAME]
                              [--option TEXT]... [--timeout SECONDS]
       agentic-bridge send    [--timeout SECONDS]   (reads one protocol message from stdin)
       agentic-bridge claude-hook [--timeout SECONDS]   (Claude Code hook, JSON on stdin)
@@ -15,6 +15,7 @@ let usage = """
 
     KIND: started, promptSubmitted, toolStarted, stopped, ended
     --tty defaults to the controlling terminal of the bridge process.
+    --label names the session in the island; default "Repo · Branch" when DIR is in a Git checkout.
     `request` and `send` print the decision as JSON to stdout.
     Exit codes: 0 ok, 2 app not running, 3 timeout, 64 usage, 1 other error.
     """
@@ -59,9 +60,11 @@ struct Options {
     }
 
     func session() throws -> SessionInfo {
-        try SessionInfo(
-            agent: required("agent"), sessionID: required("session"), cwd: required("cwd"),
-            tty: optional("tty") ?? ControllingTerminal.path
+        let cwd = try required("cwd")
+        return SessionInfo(
+            agent: try required("agent"), sessionID: try required("session"), cwd: cwd,
+            tty: optional("tty") ?? ControllingTerminal.path,
+            label: optional("label") ?? GitRepository.label(forDirectory: cwd)
         )
     }
 }

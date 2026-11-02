@@ -23,11 +23,8 @@ extension PermissionRequest {
     /// The request offers options to choose from instead of asking for permission.
     public var isQuestion: Bool { !options.isEmpty }
 
-    /// The last path component of the session's working directory.
-    public var projectName: String {
-        let name = URL(filePath: session.cwd).lastPathComponent
-        return name.isEmpty || name == "/" ? session.agent : name
-    }
+    /// The session's name, e.g. "Agentic · main".
+    public var projectName: String { session.displayName }
 
     /// Seconds left until the bridge gives up, never negative.
     public func remainingTime(timeout: TimeInterval, now: Date = .now) -> TimeInterval {
