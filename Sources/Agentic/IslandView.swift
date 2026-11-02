@@ -55,7 +55,8 @@ struct IslandView: View {
         .environment(model)
     }
 
-    /// Left: status pill. Right: waiting requests, later the figure (#9) or music wave (#11).
+    /// Left: status pill. Right: the waiting agent's figure, which displaces the music
+    /// wave while a request waits.
     private var collapsedSides: some View {
         HStack(spacing: 0) {
             StatusPill(status: model.hub.tracker.islandStatus)
@@ -65,6 +66,9 @@ struct IslandView: View {
                 if let oldest = model.hub.pendingRequests.first {
                     RequestIndicator(oldest: oldest, count: model.hub.pendingRequests.count)
                         .id(oldest.id)
+                } else if model.musicService.isPlaying {
+                    MusicWaveView()
+                        .transition(.opacity)
                 }
             }
             .frame(width: IslandLayout.earWidth)
