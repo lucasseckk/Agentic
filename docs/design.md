@@ -69,6 +69,11 @@ und Befehl, rechts Nein / Immer / Ja bzw. bis zu drei Optionen einer Frage. Ein 
 Text öffnet die ganze Island im Tab des Agents (z. B. für eine Begründung); „+n“ zählt weitere
 wartende Anfragen. Hovern öffnet bei wartender Anfrage nicht die ganze Island.
 
+Fällige Termine erscheinen dort ebenfalls (Einstellung Home › Termine: aus, bei Beginn, 1 oder
+5 Minuten vorher): Symbol in Kalenderfarbe (Video bei Online-Meeting), Titel, „Jetzt“ bzw. „In n
+Min.“ mit Uhrzeit, rechts ✕ und **Beitreten** (Teams, Zoom, Meet, Webex u. a.) oder **Öffnen**.
+Die Meldung bleibt 60 s und ist nicht animiert. Reihenfolge im Menü: Agent-Anfrage, Termin, PR.
+
 Im selben Menü wartet ein neuer PR, an dem ich beteiligt bin (grünes PR-Symbol, „#Nr Titel“,
 „Neuer PR in <Repo>“), bis ich reagiere: ✕ blendet aus, **Anzeigen** öffnet ihn im Browser,
 **Mergen** fragt erst „wirklich mergen?“ (Abbrechen / Ja, mergen) und macht dann einen

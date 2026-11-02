@@ -70,6 +70,14 @@ struct IslandView: View {
                 )
                 .id(oldest.id)
                 .modifier(MenuPlacement(notchHeight: model.layout.notch.height, shoulderRadius: shoulderRadius))
+            } else if model.showsMenu, let meeting = model.meetingAlert {
+                MeetingMenu(
+                    alert: meeting,
+                    onOpenEvent: { model.calendarService.open($0) },
+                    onDismiss: { model.meetingService.dismiss(meeting) }
+                )
+                .id(meeting.id)
+                .modifier(MenuPlacement(notchHeight: model.layout.notch.height, shoulderRadius: shoulderRadius))
             } else if model.showsMenu, let pullRequest = model.pullRequestNotice {
                 PullRequestMenu(
                     pullRequest: pullRequest,
