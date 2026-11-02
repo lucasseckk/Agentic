@@ -6,9 +6,7 @@ struct HomeView: View {
 
     var body: some View {
         HStack(spacing: Theme.Metrics.rowSpacing) {
-            Text("Musik")
-                .font(Theme.Fonts.title)
-                .foregroundStyle(Theme.Colors.textTertiary)
+            MusicView(service: model.musicService)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Rectangle()
                 .fill(Theme.Colors.fill)
