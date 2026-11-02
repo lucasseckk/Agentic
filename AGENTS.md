@@ -46,7 +46,7 @@ Neue Views halten sich daran und nutzen die gemeinsamen Theme-Konstanten.
   die Figur des fragenden Agents die Welle; bei mehreren Anfragen zusätzlich eine Zahl.
 - Die Island klappt **nie automatisch** auf, nur bei Hover. Sie nimmt dem Terminal
   nie den Tastaturfokus (nicht aktivierendes Panel).
-- Zunächst nur auf dem eingebauten Display (Bildschirmauswahl: Issue #1).
+- Bildschirm in den Einstellungen wählbar (Standard: eingebautes Display). Ohne Notch schwebt die Island als Pille oben mittig; nicht verbundene Bildschirme fallen auf das eingebaute Display zurück.
 
 ### Tabs (aufgeklappt)
 

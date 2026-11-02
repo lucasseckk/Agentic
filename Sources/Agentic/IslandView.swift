@@ -10,7 +10,8 @@ struct IslandView: View {
     @AppStorage(CustomAgent.defaultsKey) private var customAgents = Data()
 
     private var shoulderRadius: CGFloat {
-        model.isExpanded ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius
+        if model.layout.isFloating { return 0 }
+        return model.isExpanded ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius
     }
 
     private var bottomRadius: CGFloat {
@@ -27,8 +28,7 @@ struct IslandView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
-                .fill(Theme.Colors.background)
+            islandShape
 
             if model.isExpanded {
                 expandedContent
@@ -68,6 +68,21 @@ struct IslandView: View {
                 }
             }
             .frame(width: IslandLayout.earWidth)
+        }
+    }
+
+    /// At the notch the island grows out of the menu bar; on other screens it floats
+    /// below it as a pill.
+    @ViewBuilder
+    private var islandShape: some View {
+        if model.layout.isFloating {
+            RoundedRectangle(
+                cornerRadius: model.isExpanded ? Theme.Metrics.expandedBottomRadius : size.height / 2, style: .continuous
+            )
+            .fill(Theme.Colors.background)
+        } else {
+            NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
+                .fill(Theme.Colors.background)
         }
     }
 

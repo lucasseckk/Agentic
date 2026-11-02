@@ -6,25 +6,34 @@ public struct IslandLayout: Equatable, Sendable {
     /// (status pill, music wave, agent figure).
     public static let earWidth: CGFloat = 32
     public static let expandedSize = CGSize(width: 560, height: 220)
-    /// Notch size assumed on screens without a notch.
+    /// Size of the floating pill on screens without a notch.
     public static let fallbackNotchSize = CGSize(width: 200, height: 32)
+    /// Gap between the menu bar and the floating pill.
+    public static let floatingGap: CGFloat = 6
 
-    /// The hardware notch.
+    /// The hardware notch, or on screens without one the floating pill's core.
     public let notch: CGRect
+    /// The screen has no notch: the island floats as a pill below the menu bar.
+    public let isFloating: Bool
 
-    public init(notch: CGRect) {
+    public init(notch: CGRect, isFloating: Bool = false) {
         self.notch = notch
+        self.isFloating = isFloating
     }
 
     /// Finds the notch from the screen's auxiliary top areas, the regions left and
-    /// right of it. Without them the screen has no notch and a centered fallback is used.
-    public init(screenFrame: CGRect, auxiliaryTopLeftArea: CGRect?, auxiliaryTopRightArea: CGRect?) {
+    /// right of it. Without them the screen has no notch and the island floats
+    /// centered just below the menu bar.
+    public init(screenFrame: CGRect, auxiliaryTopLeftArea: CGRect?, auxiliaryTopRightArea: CGRect?, menuBarHeight: CGFloat = 0) {
         if let left = auxiliaryTopLeftArea, let right = auxiliaryTopRightArea, right.minX > left.maxX {
             let height = max(left.height, right.height)
             notch = CGRect(x: left.maxX, y: screenFrame.maxY - height, width: right.minX - left.maxX, height: height)
+            isFloating = false
         } else {
             let size = Self.fallbackNotchSize
-            notch = CGRect(x: screenFrame.midX - size.width / 2, y: screenFrame.maxY - size.height, width: size.width, height: size.height)
+            let top = screenFrame.maxY - menuBarHeight - Self.floatingGap
+            notch = CGRect(x: screenFrame.midX - size.width / 2, y: top - size.height, width: size.width, height: size.height)
+            isFloating = true
         }
     }
 

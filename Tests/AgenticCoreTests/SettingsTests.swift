@@ -47,3 +47,33 @@ struct SettingsTests {
         #expect(!HookInstaller.needsUpdate(in: nil, bridgePath: "/x/agentic-bridge", dialect: .codex))
     }
 }
+
+struct DisplayChoiceTests {
+    let screens = [
+        DisplayChoice.Screen(id: "EXT-1", isBuiltIn: false),
+        DisplayChoice.Screen(id: "MAC", isBuiltIn: true),
+        DisplayChoice.Screen(id: "EXT-2", isBuiltIn: false),
+    ]
+
+    @Test func rawValuesRoundTrip() {
+        for choice in [DisplayChoice.builtIn, .activeWindow, .display(id: "ABC-123")] {
+            #expect(DisplayChoice(rawValue: choice.rawValue) == choice)
+        }
+        #expect(DisplayChoice(rawValue: nil) == .builtIn)
+        #expect(DisplayChoice(rawValue: "unsinn") == .builtIn)
+    }
+
+    @Test func picksTheChosenScreen() {
+        #expect(DisplayChoice.builtIn.screenIndex(in: screens, activeScreenID: "EXT-2") == 1)
+        #expect(DisplayChoice.display(id: "EXT-2").screenIndex(in: screens, activeScreenID: nil) == 2)
+        #expect(DisplayChoice.activeWindow.screenIndex(in: screens, activeScreenID: "EXT-1") == 0)
+    }
+
+    @Test func fallsBackToBuiltInDisplay() {
+        #expect(DisplayChoice.display(id: "WEG").screenIndex(in: screens, activeScreenID: nil) == 1)
+        #expect(DisplayChoice.activeWindow.screenIndex(in: screens, activeScreenID: nil) == 1)
+        // Lid closed: no built-in display, the first screen is used.
+        #expect(DisplayChoice.builtIn.screenIndex(in: [screens[0], screens[2]], activeScreenID: nil) == 0)
+        #expect(DisplayChoice.builtIn.screenIndex(in: [], activeScreenID: nil) == nil)
+    }
+}

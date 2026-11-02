@@ -64,6 +64,8 @@ pill            Welle bzw. Figur
 - **Rechts:** Musik-Welle (4–5 weiße Balken, 2 pt breit, animiert), solange Musik läuft.
   Bei offener Anfrage stattdessen die Pixel-Figur des Agents, ggf. mit kleiner Zahl.
 - Die Island klappt **nie von selbst** auf, nur bei Hover.
+- **Ohne Notch** (externer Bildschirm): dieselbe Island als schwebende Pille 6 pt unter der
+  Menüleiste, oben mittig, ohne Schultern; aufgeklappt mit 28 pt Radius an allen Ecken.
 
 ## Aufgeklappt: Rahmen
 

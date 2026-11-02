@@ -9,7 +9,7 @@ final class IslandController {
     private let panel: NotchPanel
     private var hotKeys: HotKeys?
     private var mouseMonitor: Any?
-    private var screenObserver: NSObjectProtocol?
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     /// `AGENTIC_PIN_OPEN=1` keeps the island expanded, e.g. for screenshots and UI checks;
     /// `AGENTIC_TAB=agent1|agent2|home` picks the tab.
     private let isPinnedOpen = ProcessInfo.processInfo.environment["AGENTIC_PIN_OPEN"] == "1"
@@ -40,15 +40,27 @@ final class IslandController {
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateHover() }
         }
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.model.layout = Self.currentLayout()
-                self.positionPanel()
+        // Screens plugged in or out, the screen choice changed, or, when following the
+        // active window, another app or space came to the front.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (center, name) in [
+            (NotificationCenter.default, NSApplication.didChangeScreenParametersNotification),
+            (NotificationCenter.default, UserDefaults.didChangeNotification),
+            (workspace, NSWorkspace.didActivateApplicationNotification),
+            (workspace, NSWorkspace.activeSpaceDidChangeNotification),
+        ] {
+            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateLayout() }
             }
+            observers.append((center, observer))
         }
+    }
+
+    private func updateLayout() {
+        let layout = Self.currentLayout()
+        guard layout != model.layout else { return }
+        model.layout = layout
+        positionPanel()
     }
 
     private func positionPanel() {
@@ -97,15 +109,16 @@ final class IslandController {
         }
     }
 
-    /// For now only the built-in display, the one with a notch (screen selection: issue #1).
+    /// The screen chosen in the settings; without a notch the island floats below the menu bar.
     private static func currentLayout() -> IslandLayout {
-        let screen = NSScreen.screens.first { $0.auxiliaryTopLeftArea != nil }
-            ?? NSScreen.main
-            ?? NSScreen.screens[0]
+        guard let screen = Screens.islandScreen() ?? NSScreen.main else {
+            return IslandLayout(screenFrame: .zero, auxiliaryTopLeftArea: nil, auxiliaryTopRightArea: nil)
+        }
         return IslandLayout(
             screenFrame: screen.frame,
             auxiliaryTopLeftArea: screen.auxiliaryTopLeftArea.map { screenRect($0, in: screen) },
-            auxiliaryTopRightArea: screen.auxiliaryTopRightArea.map { screenRect($0, in: screen) }
+            auxiliaryTopRightArea: screen.auxiliaryTopRightArea.map { screenRect($0, in: screen) },
+            menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY
         )
     }
 
