@@ -212,12 +212,46 @@ struct AgentHookTests {
         }
     }
 
-    @Test func codexAllowAlwaysAllowsOnce() throws {
-        try withServer(answering: { _ in .allowAlways }) { client, _ in
-            let input = try hookInput("PermissionRequest", tool: "shell", input: ["command": "npm test"])
-            let decision = try decision(in: AgentHook.handle(input, dialect: .codex, client: client, timeout: 5))
+    func temporaryRules() -> CodexAllowRuleStore {
+        CodexAllowRuleStore(url: URL(filePath: "/tmp/agentic-rules-\(UUID().uuidString.prefix(8)).json"))
+    }
+
+    @Test func codexAllowAlwaysStoresRuleAndSkipsTheNextRequest() throws {
+        let rules = temporaryRules()
+        defer { try? FileManager.default.removeItem(at: rules.url) }
+        try withServer(answering: { _ in .allowAlways }) { client, received in
+            let input = try hookInput("PermissionRequest", tool: "Bash", input: ["command": "swift build"])
+            let first = try decision(in: AgentHook.handle(input, dialect: .codex, client: client, timeout: 5, codexRules: rules))
+            #expect(first["behavior"] as? String == "allow")
+            #expect(first["updatedPermissions"] == nil, "Codex fails closed on updatedPermissions")
+            guard case .request(let request) = received.withLock({ $0.last }) else {
+                Issue.record("expected a request")
+                return
+            }
+            #expect(request.alwaysAllowScope == "swift build … in Agentic")
+            #expect(rules.load() == [CodexAllowRule(kind: .command, prefix: ["swift", "build"], directory: "/Users/me/Developer/Agentic")])
+
+            let count = received.withLock { $0.count }
+            let again = try hookInput("PermissionRequest", tool: "Bash", input: ["command": "swift build -c release"])
+            let second = try decision(in: AgentHook.handle(again, dialect: .codex, client: client, timeout: 5, codexRules: rules))
+            #expect(second["behavior"] as? String == "allow")
+            #expect(received.withLock { $0.count } == count, "answered from the stored rule without asking")
+        }
+    }
+
+    @Test func codexAllowAlwaysWithoutSafeRuleAllowsOnce() throws {
+        let rules = temporaryRules()
+        defer { try? FileManager.default.removeItem(at: rules.url) }
+        try withServer(answering: { _ in .allowAlways }) { client, received in
+            let input = try hookInput("PermissionRequest", tool: "Bash", input: ["command": "swift build && rm -rf ~"])
+            let decision = try decision(in: AgentHook.handle(input, dialect: .codex, client: client, timeout: 5, codexRules: rules))
             #expect(decision["behavior"] as? String == "allow")
-            #expect(decision["updatedPermissions"] == nil)
+            guard case .request(let request) = received.withLock({ $0.last }) else {
+                Issue.record("expected a request")
+                return
+            }
+            #expect(request.alwaysAllowScope == nil, "no Immer button without a safe rule")
+            #expect(rules.load().isEmpty)
         }
     }
 

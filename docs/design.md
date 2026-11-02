@@ -66,7 +66,7 @@ der Notch (580 pt breit, 64 pt unter der Notch, untere Ecken 24 pt): links die F
 in einem Ring, der mit der Antwortzeit abläuft und mit der Figur die Farbe wechselt (bei 180 s je
 eine Minute grün, gelb, rot), daneben Titel
 und Befehl, darunter klein „Immer: <Regel>“, rechts Nein / Immer / Ja bzw. bis zu drei Optionen einer
-Frage. „Immer“ erscheint nur mit geprüfter Regel (#78). Ein Klick auf den
+Frage. „Immer“ erscheint nur mit geprüfter Regel (Claude #78, Codex #91). Ein Klick auf den
 Text öffnet die ganze Island im Tab des Agents (z. B. für eine Begründung); „+n“ zählt weitere
 wartende Anfragen. Hovern öffnet bei wartender Anfrage nicht die ganze Island.
 

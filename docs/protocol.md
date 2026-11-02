@@ -74,8 +74,27 @@ agentic-bridge claude-hook | codex-hook        # Hook-Adapter, JSON des Agents a
 Die Hook-Adapter richtet die App in den Einstellungen ein (Claude: `~/.claude/settings.json`,
 Codex: `~/.codex/hooks.json`, danach in Codex `/hooks` vertrauen). Unterschiede: Claude
 bricht beim Timeout wie ESC ab (`interrupt`) und speichert „Immer erlauben“ als Regel;
-Codex kennt beides nicht – dort lehnt Agentic beim Timeout mit der Bitte ab, anzuhalten,
-und „Immer“ wird nicht angeboten. Auswahlfragen beantwortet die Island nur für Claude.
+Codex kennt beides nicht – dort lehnt Agentic beim Timeout mit der Bitte ab, anzuhalten.
+Auswahlfragen beantwortet die Island nur für Claude.
+
+„Immer erlauben“ bei Codex (#91): Codex-Hooks können keine Freigaben speichern
+(`updatedPermissions` schlägt fehl). Agentic speichert die Regeln deshalb selbst in
+`~/Library/Application Support/Agentic/codex-allow-rules.json`. Die Bridge erlaubt passende
+Anfragen sofort, ohne die Island. Eine Regel gilt für einen Projektordner (und alles darunter)
+und ist eines von beiden:
+
+- **Befehlspräfix:** Programm plus Unterbefehl, z. B. `git push` oder `swift build`. Gilt nur
+  für Befehle aus einfachen Wörtern und Anführungszeichen. Jede Shell-Syntax außerhalb von
+  Anführungszeichen (`;`, `&&`, `|`, `$`, Backticks, Umleitungen, Globs, `~`, Zeilenumbrüche),
+  `$`/Backticks in `"…"` und führende `VAR=wert` verhindern Regel und Treffer. `bash -lc "…"`
+  wird ausgepackt.
+- **Dateiänderungen:** `apply_patch`, bei dem alle Pfade im Projektordner liegen.
+
+Befehle, die beliebigen Code ausführen, löschen oder Rechte ändern (`sh`, `sudo`, `rm`,
+`python`, `curl`, `env`, `find`, `git reset`, `gh api`, `npm run` …), sowie Pfade als Programm
+werden immer gefragt. Bei jedem Treffer prüft die Bridge die Anfrage erneut, auch wenn die
+Datei von Hand bearbeitet wurde. Die Liste steht unter Einstellungen › Agents und lässt sich
+dort löschen.
 
 „Immer erlauben“ bei Claude (#78): Der Hook prüft Claudes `permission_suggestions` und
 übernimmt nur `addRules` mit `behavior: allow` für genau das angefragte Werkzeug und ein
