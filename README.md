@@ -10,6 +10,7 @@ Voraussetzung: macOS 26, Xcode mit Swift 6.2 oder neuer.
 swift build && swift test     # bauen und testen
 ./scripts/build-app.sh        # build/Agentic.app samt agentic-bridge erzeugen (release)
 open build/Agentic.app
+./scripts/install-app.sh      # nach /Applications installieren bzw. aktualisieren und starten
 ```
 
 ## Agents anbinden
