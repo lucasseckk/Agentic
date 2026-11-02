@@ -3,15 +3,20 @@ import AppKit
 import Foundation
 import Observation
 
-/// Reads and controls Spotify without launching it.
+/// Reads and controls the selected music player without launching it.
 @MainActor
 @Observable
 final class MusicService: NSObject {
-    private(set) var title = ""
-    private(set) var artist = ""
-    private(set) var artworkURL: URL?
-    private(set) var playbackState = MusicPlaybackState.stopped
+    private var spotify = PlayerSnapshot()
+    private var appleMusic = PlayerSnapshot()
+    private var lastStarted: MusicSource?
+    /// Any defaults write lands here; only a new music source needs AppleScript calls.
+    @ObservationIgnored private var loadedSource: String?
 
+    var title: String { selectedSnapshot.title }
+    var artist: String { selectedSnapshot.artist }
+    var artworkURL: URL? { selectedSnapshot.artworkURL }
+    var playbackState: MusicPlaybackState { selectedSnapshot.state }
     var isPlaying: Bool { playbackState.isPlaying }
     var hasTrack: Bool { !title.isEmpty }
 
@@ -19,8 +24,14 @@ final class MusicService: NSObject {
         super.init()
         DistributedNotificationCenter.default().addObserver(
             self,
-            selector: #selector(reloadFromNotification),
+            selector: #selector(spotifyChanged),
             name: .spotifyPlaybackStateChanged,
+            object: nil
+        )
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(appleMusicChanged),
+            name: .appleMusicPlayerInfo,
             object: nil
         )
         NotificationCenter.default.addObserver(
@@ -41,9 +52,6 @@ final class MusicService: NSObject {
     func next() { run("next track") }
     func previous() { run("previous track") }
 
-    /// Any defaults write lands here; only a new music source needs the AppleScript round trip.
-    @ObservationIgnored private var loadedSource: String?
-
     @objc nonisolated private func sourceMayHaveChanged() {
         Task { @MainActor [weak self] in
             guard let self, UserDefaults.standard.string(forKey: MusicSource.defaultsKey) != self.loadedSource else { return }
@@ -51,59 +59,136 @@ final class MusicService: NSObject {
         }
     }
 
-    @objc nonisolated private func reloadFromNotification() {
-        Task { @MainActor [weak self] in self?.reload() }
+    @objc nonisolated private func spotifyChanged() {
+        Task { @MainActor [weak self] in self?.playerChanged(SpotifyPlayer()) }
+    }
+
+    @objc nonisolated private func appleMusicChanged() {
+        Task { @MainActor [weak self] in self?.playerChanged(AppleMusicPlayer()) }
     }
 
     private func reload() {
         loadedSource = UserDefaults.standard.string(forKey: MusicSource.defaultsKey)
-        guard showsSpotify, isSpotifyRunning else {
-            clear()
-            return
+        switch preference {
+        case .automatic:
+            refresh(SpotifyPlayer())
+            refresh(AppleMusicPlayer())
+        case .spotify:
+            refresh(SpotifyPlayer())
+        case .appleMusic:
+            refresh(AppleMusicPlayer())
         }
-        guard let result = execute(Self.trackScript), result.numberOfItems == 4 else {
-            clear()
-            return
+    }
+
+    private func playerChanged(_ player: any MusicPlayer) {
+        guard preference == .automatic || preference == player.source else { return }
+        refresh(player, recordsStart: true)
+    }
+
+    private func refresh(_ player: any MusicPlayer, recordsStart: Bool = false) {
+        let previous = snapshot(for: player.source)
+        let updated: PlayerSnapshot
+        if player.isRunning,
+           let result = execute(player.trackScript, player: player.source),
+           let snapshot = player.snapshot(from: result) {
+            updated = snapshot
+        } else {
+            updated = PlayerSnapshot()
         }
-        playbackState = MusicPlaybackState(playerValue: result.atIndex(1)?.stringValue ?? "")
-        title = result.atIndex(2)?.stringValue ?? ""
-        artist = result.atIndex(3)?.stringValue ?? ""
-        artworkURL = result.atIndex(4)?.stringValue.flatMap(URL.init(string:))
+        setSnapshot(updated, for: player.source)
+        if recordsStart, !previous.state.isPlaying, updated.state.isPlaying {
+            lastStarted = player.source
+        }
     }
 
     private func run(_ command: String) {
-        guard showsSpotify, isSpotifyRunning else { return }
-        _ = execute("tell application id \"com.spotify.client\" to \(command)")
+        let player: any MusicPlayer = selectedSource == .appleMusic ? AppleMusicPlayer() : SpotifyPlayer()
+        guard player.isRunning else { return }
+        _ = execute(player.commandScript(command), player: player.source)
     }
 
-    private var showsSpotify: Bool {
-        let value = UserDefaults.standard.string(forKey: MusicSource.defaultsKey)
-        return MusicSource(rawValue: value ?? "") != .appleMusic
+    private var preference: MusicSource {
+        MusicSource(rawValue: loadedSource ?? "") ?? .automatic
     }
 
-    private var isSpotifyRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.spotify.client").isEmpty
+    private var selectedSource: MusicSource {
+        MusicSource.selectedPlayer(
+            preference: preference,
+            spotifyState: spotify.state,
+            appleMusicState: appleMusic.state,
+            lastStarted: lastStarted
+        )
     }
 
-    private func execute(_ source: String) -> NSAppleEventDescriptor? {
+    private var selectedSnapshot: PlayerSnapshot {
+        selectedSource == .appleMusic ? appleMusic : spotify
+    }
+
+    private func snapshot(for source: MusicSource) -> PlayerSnapshot {
+        source == .appleMusic ? appleMusic : spotify
+    }
+
+    private func setSnapshot(_ snapshot: PlayerSnapshot, for source: MusicSource) {
+        if source == .appleMusic {
+            appleMusic = snapshot
+        } else {
+            spotify = snapshot
+        }
+    }
+
+    private func execute(_ source: String, player: MusicSource) -> NSAppleEventDescriptor? {
         guard let script = NSAppleScript(source: source) else { return nil }
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
         if let error {
-            NSLog("Spotify AppleScript failed: %@", error)
+            NSLog("%@ AppleScript failed: %@", player.rawValue, error)
             return nil
         }
         return result
     }
+}
 
-    private func clear() {
-        title = ""
-        artist = ""
-        artworkURL = nil
-        playbackState = .stopped
+private struct PlayerSnapshot {
+    var state = MusicPlaybackState.stopped
+    var title = ""
+    var artist = ""
+    var artworkURL: URL?
+}
+
+private protocol MusicPlayer {
+    var source: MusicSource { get }
+    var applicationID: String { get }
+    var trackScript: String { get }
+    var resultCount: Int { get }
+    var artworkIndex: Int? { get }
+}
+
+private extension MusicPlayer {
+    var isRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: applicationID).isEmpty
     }
 
-    private static let trackScript = """
+    func snapshot(from result: NSAppleEventDescriptor) -> PlayerSnapshot? {
+        guard result.numberOfItems == resultCount else { return nil }
+        return PlayerSnapshot(
+            state: MusicPlaybackState(playerValue: result.atIndex(1)?.stringValue ?? ""),
+            title: result.atIndex(2)?.stringValue ?? "",
+            artist: result.atIndex(3)?.stringValue ?? "",
+            artworkURL: artworkIndex.flatMap { result.atIndex($0)?.stringValue }.flatMap(URL.init(string:))
+        )
+    }
+
+    func commandScript(_ command: String) -> String {
+        "tell application id \"\(applicationID)\" to \(command)"
+    }
+}
+
+private struct SpotifyPlayer: MusicPlayer {
+    let source = MusicSource.spotify
+    let applicationID = "com.spotify.client"
+    let resultCount = 4
+    let artworkIndex: Int? = 4
+    let trackScript = """
         tell application id "com.spotify.client"
             set playbackState to player state as text
             if playbackState is "stopped" then return {playbackState, "", "", ""}
@@ -113,6 +198,22 @@ final class MusicService: NSObject {
         """
 }
 
+private struct AppleMusicPlayer: MusicPlayer {
+    let source = MusicSource.appleMusic
+    let applicationID = "com.apple.Music"
+    let resultCount = 3
+    let artworkIndex: Int? = nil
+    let trackScript = """
+        tell application id "com.apple.Music"
+            set playbackState to player state as text
+            if playbackState is "stopped" then return {playbackState, "", ""}
+            set currentTrack to current track
+            return {playbackState, name of currentTrack, artist of currentTrack}
+        end tell
+        """
+}
+
 private extension Notification.Name {
     static let spotifyPlaybackStateChanged = Notification.Name("com.spotify.client.PlaybackStateChanged")
+    static let appleMusicPlayerInfo = Notification.Name("com.apple.Music.playerInfo")
 }

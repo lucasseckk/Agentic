@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Spotify playback shown in the Home tab.
+/// Selected music playback shown in the Home tab.
 struct MusicView: View {
     let service: MusicService
 
