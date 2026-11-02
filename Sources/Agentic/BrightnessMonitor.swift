@@ -33,6 +33,7 @@ final class BrightnessMonitor {
                 timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.read() }
                 }
+                timer?.tolerance = 0.5
                 read()
             }
         }
