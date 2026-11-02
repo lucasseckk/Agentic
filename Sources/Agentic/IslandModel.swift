@@ -10,6 +10,7 @@ final class IslandModel {
     let calendarService = CalendarService()
     let musicService = MusicService()
     let hookMaintenance = HookMaintenance()
+    let githubService = GitHubService()
     var isExpanded = false
     /// True while the collapsed island shows content beside the notch. Always on, since
     /// the status pill is always visible (PO decision); kept as a switch for the layout.

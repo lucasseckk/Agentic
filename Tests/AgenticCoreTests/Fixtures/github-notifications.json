@@ -1,0 +1,32 @@
+[
+  {
+    "id": "100",
+    "unread": true,
+    "reason": "review_requested",
+    "updated_at": "2026-11-01T12:00:00Z",
+    "subject": {
+      "title": "Improve the GitHub tab",
+      "type": "PullRequest",
+      "url": "https://api.github.com/repos/lucasseckk/Agentic/pulls/37"
+    },
+    "repository": {
+      "full_name": "lucasseckk/Agentic",
+      "html_url": "https://github.com/lucasseckk/Agentic"
+    }
+  },
+  {
+    "id": "101",
+    "unread": true,
+    "reason": "mention",
+    "updated_at": "2026-11-01T10:00:00Z",
+    "subject": {
+      "title": "Calendar styling",
+      "type": "Issue",
+      "url": "https://api.github.com/repos/lucasseckk/Agentic/issues/41"
+    },
+    "repository": {
+      "full_name": "lucasseckk/Agentic",
+      "html_url": "https://github.com/lucasseckk/Agentic"
+    }
+  }
+]

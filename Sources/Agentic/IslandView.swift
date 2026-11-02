@@ -99,9 +99,13 @@ struct IslandView: View {
         }
     }
 
-    /// Agent tabs count their sessions, yellow while one of them waits for an answer.
-    /// Only agent and GitHub tabs have counters (PO decision, #40).
+    /// Agent tabs count their sessions, yellow while one of them waits for an answer; GitHub
+    /// counts unread entries. Only these tabs have counters (PO decision, #40).
     private func counter(for tab: IslandTab) -> (value: Int, color: Color)? {
+        if tab == .github {
+            let unread = model.githubService.unreadCount
+            return unread > 0 ? (unread, Theme.Colors.accent) : nil
+        }
         guard tab.isAgentTab else { return nil }
         let sessions = model.hub.tracker.sessions(where: tab.shows(agent:))
         guard !sessions.isEmpty else { return nil }
@@ -131,7 +135,7 @@ private struct TabPlaceholder: View {
                 AgentTabView(tab: tab, agent: agent)
             }
         case .github:
-            ComingSoon(title: "GitHub", detail: "Neueste PRs, Issues und Erwähnungen (#37)")
+            GitHubView()
         case .shelf:
             ComingSoon(title: "Ablage", detail: "Zwischenablage und Datei-Ablage (#38)")
         case .home:
