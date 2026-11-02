@@ -99,6 +99,8 @@ pill            Welle bzw. Figur
 
 - **Tab-Leiste** oben links unter der Notch-Zeile: Text-Pillen. Aktiver Tab mit
   `fill`-Hintergrund und `textPrimary`, inaktive Tabs ohne Hintergrund in `textTertiary`.
+  Reihenfolge und Sichtbarkeit stellt Einstellungen › Tabs ein; ein ausgeblendeter Agent-Tab
+  erscheint, solange sein Agent wartet. Ist Home ausgeblendet, sitzt das Zahnrad in GitHub und Ablage.
 - Hinter dem Tab-Namen ein **Zähler**: bei Agent-Tabs die Zahl der Sessions, gelb wenn
   eine Anfrage wartet; beim GitHub-Tab die ungelesenen Einträge in `accent`. Ablage und
   Home haben keinen Zähler.

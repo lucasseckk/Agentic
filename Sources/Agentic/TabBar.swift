@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Text-pill tabs with counters, as in docs/design.md (Aufgeklappt: Rahmen).
 struct TabBar: View {
+    /// The visible tabs in the order from the settings.
+    let tabs: [IslandTab]
     @Binding var selection: IslandTab
     /// Counter shown after a tab's name and its colour; nil hides it.
     let counter: (IslandTab) -> (value: Int, color: Color)?
@@ -11,7 +13,7 @@ struct TabBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(IslandTab.allCases) { tab in
+            ForEach(tabs) { tab in
                 Button {
                     withAnimation(Theme.Animations.standard) { selection = tab }
                 } label: {
