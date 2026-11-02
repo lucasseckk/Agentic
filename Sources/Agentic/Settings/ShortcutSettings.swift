@@ -13,23 +13,33 @@ struct ShortcutSettings: View {
         Form {
             Section {
                 ForEach(QuickAnswer.allCases, id: \.self) { answer in
-                    LabeledContent(answer.settingsTitle) {
+                    LabeledContent {
                         HStack {
                             Button(recording == answer ? "Kürzel drücken …" : combo(for: answer).displayName) {
                                 recording == answer ? stopRecording() : startRecording(answer)
                             }
                             .frame(minWidth: 130)
-                            Button("Standard") { reset(answer) }
-                                .disabled(combo(for: answer) == .standard(for: answer))
+                            Button {
+                                reset(answer)
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                            }
+                            .help("Standard wiederherstellen")
+                            .disabled(combo(for: answer) == .standard(for: answer))
                         }
+                    } label: {
+                        Label(answer.settingsTitle, systemImage: answer.settingsIcon)
                     }
                 }
+            } header: {
+                Text("Antworten")
             } footer: {
-                Text(message ?? "Die Kürzel beantworten die älteste wartende Anfrage und sind nur aktiv, solange eine wartet. Escape bricht die Aufnahme ab.")
+                Text(message ?? "Beantworten die älteste wartende Anfrage. Esc bricht die Aufnahme ab.")
                     .foregroundStyle(message == nil ? Color.secondary : .orange)
             }
         }
         .formStyle(.grouped)
+        .frame(height: 300)
         .onDisappear { stopRecording() }
     }
 
@@ -98,9 +108,17 @@ struct ShortcutSettings: View {
 private extension QuickAnswer {
     var settingsTitle: String {
         switch self {
-        case .yes: "Ja (bei Fragen: erste Option)"
+        case .yes: "Ja"
         case .no: "Nein"
         case .always: "Immer erlauben"
+        }
+    }
+
+    var settingsIcon: String {
+        switch self {
+        case .yes: "checkmark.circle"
+        case .no: "xmark.circle"
+        case .always: "checkmark.seal"
         }
     }
 }

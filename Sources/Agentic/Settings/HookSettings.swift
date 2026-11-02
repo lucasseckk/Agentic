@@ -1,18 +1,8 @@
 import AgenticCore
 import SwiftUI
 
-/// Hook setup for Claude Code and Codex, each with a preview before writing.
-struct HookSettings: View {
-    var body: some View {
-        Form {
-            HookSection(dialect: .claude)
-            HookSection(dialect: .codex)
-        }
-        .formStyle(.grouped)
-    }
-}
-
-private struct HookSection: View {
+/// Hook status and setup for Claude Code or Codex in one row, with a preview before writing.
+struct HookRow: View {
     @State private var setup: HookSetup
     @State private var pendingChange: PendingChange?
 
@@ -25,25 +15,34 @@ private struct HookSection: View {
         var id: Self { self }
     }
 
+    private var status: some View {
+        let (text, color): (String, Color) = setup.needsUpdate
+            ? ("veraltet", .orange) : setup.isInstalled ? ("aktiv", .green) : ("aus", .secondary)
+        return HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(text).foregroundStyle(.secondary)
+        }
+        .help(setup.lastBackupURL.map { "Backup: \($0.path)" } ?? "")
+    }
+
     var body: some View {
-        Section(setup.dialect == .claude ? "Claude Code" : "Codex") {
-            LabeledContent("Hooks") {
-                Text(setup.needsUpdate ? "Aktualisierung empfohlen" : setup.isInstalled ? "eingerichtet" : "nicht eingerichtet")
-                    .foregroundStyle(setup.needsUpdate ? .orange : setup.isInstalled ? .green : .secondary)
-            }
-            HStack {
-                Button(setup.isInstalled ? "Hooks aktualisieren …" : "Hooks einrichten …") { pendingChange = .install }
-                if setup.isInstalled {
-                    Button("Hooks entfernen …", role: .destructive) { pendingChange = .uninstall }
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent {
+                HStack(spacing: 8) {
+                    status
+                    Button(setup.isInstalled ? "Aktualisieren …" : "Einrichten …") { pendingChange = .install }
+                    if setup.isInstalled {
+                        Menu {
+                            Button("Hooks entfernen …", role: .destructive) { pendingChange = .uninstall }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                    }
                 }
-            }
-            if setup.dialect == .codex {
-                Text("Codex führt neue Hooks erst aus, wenn du ihnen vertraust: nach dem Einrichten in Codex /hooks öffnen und die Agentic-Hooks bestätigen. „Immer erlauben“ erlaubt bei Codex nur einmal, und bei Zeitüberschreitung lehnt Agentic ab, statt Codex hart abzubrechen.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if let backup = setup.lastBackupURL {
-                Text("Backup: \(backup.path)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            } label: {
+                Label(setup.dialect == .claude ? "Claude Code" : "Codex", systemImage: "link")
             }
             if let error = setup.errorMessage {
                 Text(error).font(.caption).foregroundStyle(.red)
@@ -76,7 +75,7 @@ private struct HookPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
-            Text("So sieht \(fileURL.path) danach aus. Vorher wird ein Backup angelegt; andere Einstellungen und Hooks bleiben erhalten.")
+            Text("So sieht \(fileURL.path) danach aus. Vorher wird ein Backup angelegt.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             ScrollView {

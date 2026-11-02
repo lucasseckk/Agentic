@@ -1,7 +1,7 @@
 import AgenticCore
 import SwiftUI
 
-/// Which agent each tab shows, and the custom agents that can be chosen.
+/// Hooks for Claude Code and Codex, and the custom agents that can be chosen for a tab.
 struct AgentSettings: View {
     @AppStorage("tab.agent1") private var agent1 = "claude"
     @AppStorage("tab.agent2") private var agent2 = "codex"
@@ -18,14 +18,13 @@ struct AgentSettings: View {
     var body: some View {
         Form {
             Section {
-                AgentPicker(title: IslandTab.agent1.title, agent: $agent1, customAgents: customAgents)
-                AgentPicker(title: IslandTab.agent2.title, agent: $agent2, customAgents: customAgents)
+                HookRow(dialect: .claude)
+                HookRow(dialect: .codex)
             } header: {
-                Text("Tabs")
+                Text("Hooks")
             } footer: {
-                Text(agent1 == agent2
-                    ? "Beide Tabs zeigen denselben Agent."
-                    : "Agents ohne eigenen Tab erscheinen in Agent 1.")
+                Text("Codex: neue Hooks einmal unter /hooks bestätigen.")
+                    .help("„Immer erlauben“ erlaubt bei Codex nur einmal; bei Zeitüberschreitung lehnt Agentic ab.")
             }
 
             Section("Eigene Agents") {
@@ -35,17 +34,26 @@ struct AgentSettings: View {
                         Text(agent.name)
                         Text(agent.id).foregroundStyle(.secondary).font(.callout.monospaced())
                         Spacer()
-                        Button("Bearbeiten …") { editing = EditedAgent(agent: agent, isNew: false) }
-                        Button("Entfernen", role: .destructive) { remove(agent) }
+                        Menu {
+                            Button("Bearbeiten …") { editing = EditedAgent(agent: agent, isNew: false) }
+                            Button("Entfernen", role: .destructive) { remove(agent) }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
                     }
                 }
-                Button("Agent hinzufügen …") {
+                Button {
                     let color = CustomAgent.palette[customAgents.count % CustomAgent.palette.count]
                     editing = EditedAgent(agent: CustomAgent(id: "", name: "", color: color), isNew: true)
+                } label: {
+                    Label("Agent hinzufügen …", systemImage: "plus")
                 }
             }
         }
         .formStyle(.grouped)
+        .frame(height: 360)
         .sheet(item: $editing) { edited in
             CustomAgentEditor(
                 agent: edited.agent, isNew: edited.isNew,
@@ -76,13 +84,15 @@ struct AgentSettings: View {
     }
 }
 
-private struct AgentPicker: View {
+/// Which agent a tab shows.
+struct AgentPicker: View {
     let title: String
+    let systemImage: String
     @Binding var agent: String
     let customAgents: [CustomAgent]
 
     var body: some View {
-        Picker(title, selection: $agent) {
+        Picker(selection: $agent) {
             Text("Claude").tag("claude")
             Text("Codex").tag("codex")
             if !customAgents.isEmpty {
@@ -93,6 +103,8 @@ private struct AgentPicker: View {
             if !CustomAgent.builtInIDs.contains(agent), !customAgents.contains(where: { $0.id == agent }) {
                 Text(agent).tag(agent)
             }
+        } label: {
+            Label(title, systemImage: systemImage)
         }
     }
 }
@@ -133,10 +145,9 @@ private struct CustomAgentEditor: View {
             .formStyle(.columns)
 
             Text("Anbindung").font(.subheadline.bold())
-            Text("Der Agent meldet sich mit seiner Kennung über agentic-bridge (Exit-Code 2: App läuft nicht, 3: keine Antwort). Alternativ schreibt er eine JSON-Zeile direkt in den Socket. Ausführlich in docs/protocol.md, Beispiel in scripts/example-agent.sh.")
+            Text("Der Agent meldet sich mit seiner Kennung über agentic-bridge (mehr in docs/protocol.md).")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             ConnectionSnippet(text: snippet)
 
             HStack {
