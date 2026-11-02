@@ -177,7 +177,8 @@ final class ShelfService: NSObject {
                     self?.reloadFiles()
                 }
             } catch {
-                Task { @MainActor [weak self] in self?.message = "Datei konnte nicht abgelegt werden." }
+                let message = (error as? ShelfError)?.message ?? "Datei konnte nicht abgelegt werden."
+                Task { @MainActor [weak self] in self?.message = message }
             }
         }
     }
@@ -191,12 +192,14 @@ final class ShelfService: NSObject {
                     self?.reloadFiles()
                 }
             } catch {
-                Task { @MainActor [weak self] in self?.message = "Datei konnte nicht abgelegt werden." }
+                let message = (error as? ShelfError)?.message ?? "Datei konnte nicht abgelegt werden."
+                Task { @MainActor [weak self] in self?.message = message }
             }
         } else if url.scheme == "http" || url.scheme == "https" {
             Task { [weak self] in
                 do {
-                    let (temporaryURL, response) = try await URLSession.shared.download(from: url)
+                    let (temporaryURL, response) = try await LimitedDownload.start(url, limit: ShelfRules.maxSize)
+                    defer { try? FileManager.default.removeItem(at: temporaryURL) }
                     try Self.copyIntoShelf(
                         temporaryURL,
                         directory: directory,
@@ -206,6 +209,8 @@ final class ShelfService: NSObject {
                         self?.message = nil
                         self?.reloadFiles()
                     }
+                } catch ShelfError.tooLarge {
+                    await MainActor.run { self?.message = ShelfError.tooLarge.message }
                 } catch {
                     await MainActor.run { self?.message = "Download konnte nicht abgelegt werden." }
                 }
@@ -219,6 +224,8 @@ final class ShelfService: NSObject {
         preferredName: String?
     ) throws {
         let fileManager = FileManager.default
+        // Checked again after a download, since servers may announce a wrong length (#84).
+        guard Self.size(of: source) <= ShelfRules.maxSize else { throw ShelfError.tooLarge }
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         // Names from outside are reduced to one plain filename, and the result is checked
         // once more, so nothing lands outside the shelf (#85).
@@ -251,6 +258,22 @@ final class ShelfService: NSObject {
             try? FileManager.default.removeItem(at: file.url)
         }
         files.removeAll { $0.expiresAt <= now }
+    }
+
+    /// Size of a file, or of all files in a folder.
+    private nonisolated static func size(of url: URL) -> Int64 {
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .totalFileAllocatedSizeKey, .fileSizeKey]
+        let values = try? url.resourceValues(forKeys: keys)
+        guard values?.isDirectory == true else {
+            return Int64(values?.fileSize ?? values?.totalFileAllocatedSize ?? 0)
+        }
+        var total: Int64 = 0
+        let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys))
+        while let file = enumerator?.nextObject() as? URL {
+            total += Int64((try? file.resourceValues(forKeys: keys))?.fileSize ?? 0)
+            if total > ShelfRules.maxSize { break }
+        }
+        return total
     }
 
     private nonisolated static func url(from item: NSSecureCoding?) -> URL? {

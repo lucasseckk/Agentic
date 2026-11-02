@@ -8,6 +8,17 @@ public enum ShelfRules {
         addedAt.addingTimeInterval(lifetime)
     }
 
+    /// Largest file or folder the shelf takes, local or downloaded (#84). The shelf is a short
+    /// stop for handing things on, not storage; 500 MB covers screen recordings and archives.
+    public static let maxSize: Int64 = 500 * 1024 * 1024
+
+    /// True if a download must stop: the announced length or the bytes received so far are
+    /// over the limit. Servers may announce no length (-1) or a wrong one.
+    public static func exceedsLimit(expectedBytes: Int64?, receivedBytes: Int64, limit: Int64 = maxSize) -> Bool {
+        if let expectedBytes, expectedBytes > limit { return true }
+        return receivedBytes > limit
+    }
+
     /// Name for files without a usable name of their own.
     public static let fallbackFilename = "Datei"
 
