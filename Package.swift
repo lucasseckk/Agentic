@@ -13,6 +13,10 @@ let package = Package(
         .target(name: "AgenticCore"),
         .executableTarget(name: "Agentic", dependencies: ["AgenticCore"]),
         .executableTarget(name: "AgenticBridge", dependencies: ["AgenticCore"]),
-        .testTarget(name: "AgenticCoreTests", dependencies: ["AgenticCore"]),
+        .testTarget(
+            name: "AgenticCoreTests",
+            dependencies: ["AgenticCore"],
+            resources: [.process("Fixtures")]
+        ),
     ]
 )
