@@ -45,7 +45,11 @@ SF Pro (Systemschrift), Monospace = SF Mono.
 
 ## Formen und Abstände
 
-- Eingeklappt: Notch-Höhe, untere Ecken 10 pt, Schultern 6 pt (`NotchShape`).
+- Eingeklappt: Notch-Höhe, untere Ecken 10 pt, Schultern 6 pt (`NotchShape`), Ohren je 32 pt.
+  Darstellung „An Helligkeit anpassen“ (Einstellungen › Allgemein): ab 40 % Helligkeit des
+  eingebauten Displays werden die Ohren in Zehntelschritten schmaler (bis 24 pt) und die Ränder
+  weich (bis 5 pt), weil die beleuchtete Menüleiste neben dem Schwarz heller wird. Standard
+  bleibt „Klassisch“.
 - Aufgeklappt: 840 × 330 pt, untere Ecken 38 pt, Schultern 18 pt, Innenabstand 28 pt seitlich
   und unten, 20 pt zwischen Tab-Leiste und Inhalt.
 - Buttons und Tab-Pillen: Kapselform, Höhe 32 pt, Innenabstand 14 pt horizontal.

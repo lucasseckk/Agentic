@@ -10,12 +10,13 @@ final class IslandController {
     private var hotKeys: HotKeys?
     private var mouseMonitor: Any?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var brightnessMonitor: BrightnessMonitor?
     /// `AGENTIC_PIN_OPEN=1` keeps the island expanded, e.g. for screenshots and UI checks;
     /// `AGENTIC_TAB=agent1|agent2|home` picks the tab.
     private let isPinnedOpen = ProcessInfo.processInfo.environment["AGENTIC_PIN_OPEN"] == "1"
 
     init(hub: AgentHub) {
-        model = IslandModel(hub: hub, layout: Self.currentLayout())
+        model = IslandModel(hub: hub, layout: Self.currentLayout(earWidth: IslandAppearance.Style.classic.earWidth))
 
         let hostingView = IslandHostingView(rootView: IslandView(model: model))
         hostingView.sizingOptions = []
@@ -28,6 +29,8 @@ final class IslandController {
         hotKeys = HotKeys { [weak self] answer in self?.model.hub.answerOldest(answer) }
         model.onKeyboardFocusChange = { [weak self] wantsKeyboard in self?.setKeyboardFocus(wantsKeyboard) }
         observeRequests()
+        brightnessMonitor = BrightnessMonitor { [weak self] _ in self?.updateLayout() }
+        updateLayout()
         if isPinnedOpen {
             model.isExpanded = true
             panel.ignoresMouseEvents = false
@@ -57,7 +60,17 @@ final class IslandController {
     }
 
     private func updateLayout() {
-        let layout = Self.currentLayout()
+        let appearance = IslandAppearance(rawValue: UserDefaults.standard.string(forKey: IslandAppearance.defaultsKey) ?? "") ?? .classic
+        brightnessMonitor?.isRunning = appearance == .adaptive
+        var layout = Self.currentLayout(earWidth: IslandAppearance.Style.classic.earWidth)
+        // Only the notch blends into the backlit menu bar; the floating pill keeps its look.
+        let style = layout.isFloating ? .classic : appearance.style(brightness: brightnessMonitor?.brightness)
+        if style.earWidth != layout.earWidth {
+            layout = Self.currentLayout(earWidth: style.earWidth)
+        }
+        if style != model.islandStyle {
+            withAnimation(Theme.Animations.standard) { model.islandStyle = style }
+        }
         guard layout != model.layout else { return }
         model.layout = layout
         positionPanel()
@@ -111,15 +124,16 @@ final class IslandController {
     }
 
     /// The screen chosen in the settings; without a notch the island floats below the menu bar.
-    private static func currentLayout() -> IslandLayout {
+    private static func currentLayout(earWidth: CGFloat) -> IslandLayout {
         guard let screen = Screens.islandScreen() ?? NSScreen.main else {
-            return IslandLayout(screenFrame: .zero, auxiliaryTopLeftArea: nil, auxiliaryTopRightArea: nil)
+            return IslandLayout(screenFrame: .zero, auxiliaryTopLeftArea: nil, auxiliaryTopRightArea: nil, earWidth: earWidth)
         }
         return IslandLayout(
             screenFrame: screen.frame,
             auxiliaryTopLeftArea: screen.auxiliaryTopLeftArea.map { screenRect($0, in: screen) },
             auxiliaryTopRightArea: screen.auxiliaryTopRightArea.map { screenRect($0, in: screen) },
-            menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY
+            menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY,
+            earWidth: earWidth
         )
     }
 

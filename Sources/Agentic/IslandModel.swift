@@ -7,6 +7,8 @@ import Observation
 final class IslandModel {
     let hub: AgentHub
     var layout: IslandLayout
+    /// Ear width and edge softness of the collapsed island (#39).
+    var islandStyle = IslandAppearance.Style.classic
     let calendarService = CalendarService()
     let musicService = MusicService()
     let hookMaintenance = HookMaintenance()

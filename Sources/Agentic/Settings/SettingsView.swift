@@ -41,6 +41,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             DisplayPicker()
+            AppearancePicker()
             Section {
                 Stepper(value: $timeout, in: AgenticDefaults.requestTimeoutRange, step: 30) {
                     LabeledContent("Zeit für eine Antwort") {
@@ -53,6 +54,22 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+private struct AppearancePicker: View {
+    @AppStorage(IslandAppearance.defaultsKey) private var appearance = IslandAppearance.classic.rawValue
+
+    var body: some View {
+        Section {
+            Picker("Island am Notch", selection: $appearance) {
+                ForEach(IslandAppearance.allCases, id: \.self) { option in
+                    Text(option.title).tag(option.rawValue)
+                }
+            }
+        } footer: {
+            Text("Schwarz bleibt schwarz, aber die beleuchtete Menüleiste daneben wird mit der Helligkeit heller. Angepasst werden die Ränder der Island schmaler und weich, je heller das eingebaute Display ist.")
+        }
     }
 }
 

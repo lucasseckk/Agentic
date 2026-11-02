@@ -2,9 +2,6 @@ import CoreGraphics
 
 /// Geometry of the island in screen coordinates (origin bottom-left, like AppKit).
 public struct IslandLayout: Equatable, Sendable {
-    /// Width added left and right of the notch when the island shows side content
-    /// (status pill, music wave, agent figure).
-    public static let earWidth: CGFloat = 32
     public static let expandedSize = CGSize(width: 840, height: 330)
     /// Size of the floating pill on screens without a notch.
     public static let fallbackNotchSize = CGSize(width: 200, height: 32)
@@ -15,16 +12,24 @@ public struct IslandLayout: Equatable, Sendable {
     public let notch: CGRect
     /// The screen has no notch: the island floats as a pill below the menu bar.
     public let isFloating: Bool
+    /// Width added left and right of the notch when the island shows side content
+    /// (status pill, music wave, agent figure).
+    public let earWidth: CGFloat
 
-    public init(notch: CGRect, isFloating: Bool = false) {
+    public init(notch: CGRect, isFloating: Bool = false, earWidth: CGFloat = IslandAppearance.Style.classic.earWidth) {
         self.notch = notch
         self.isFloating = isFloating
+        self.earWidth = earWidth
     }
 
     /// Finds the notch from the screen's auxiliary top areas, the regions left and
     /// right of it. Without them the screen has no notch and the island floats
     /// centered just below the menu bar.
-    public init(screenFrame: CGRect, auxiliaryTopLeftArea: CGRect?, auxiliaryTopRightArea: CGRect?, menuBarHeight: CGFloat = 0) {
+    public init(
+        screenFrame: CGRect, auxiliaryTopLeftArea: CGRect?, auxiliaryTopRightArea: CGRect?, menuBarHeight: CGFloat = 0,
+        earWidth: CGFloat = IslandAppearance.Style.classic.earWidth
+    ) {
+        self.earWidth = earWidth
         if let left = auxiliaryTopLeftArea, let right = auxiliaryTopRightArea, right.minX > left.maxX {
             let height = max(left.height, right.height)
             notch = CGRect(x: left.maxX, y: screenFrame.maxY - height, width: right.minX - left.maxX, height: height)
@@ -40,7 +45,7 @@ public struct IslandLayout: Equatable, Sendable {
     /// The collapsed island: exactly the notch, widened by one ear on each side
     /// only while there is side content to show.
     public func collapsedRect(showsSides: Bool) -> CGRect {
-        showsSides ? notch.insetBy(dx: -Self.earWidth, dy: 0) : notch
+        showsSides ? notch.insetBy(dx: -earWidth, dy: 0) : notch
     }
 
     /// The expanded island, centered under the notch and aligned to the top of the screen.
