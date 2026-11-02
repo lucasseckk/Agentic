@@ -11,8 +11,8 @@ struct EscalatingFigure: View {
 
     var body: some View {
         let agentColor = CustomAgent.saved.first { $0.id == agent }?.swiftUIColor
-        // The pixel steps last 0.11–0.3 s; 12 frames a second are enough (#86).
-        TimelineView(.animation(minimumInterval: 1 / 12)) { context in
+        // Runs only while a request is open; the slide-out and the pulse need the full 30 fps.
+        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
             let elapsed = context.date.timeIntervalSince(since)
             let timeout = AgenticDefaults.requestTimeout
             let stage = EscalationStage(elapsed: elapsed, timeout: timeout)
