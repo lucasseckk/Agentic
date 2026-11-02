@@ -37,6 +37,32 @@ public enum HookInstaller {
         return !NSDictionary(dictionary: current).isEqual(to: updated)
     }
 
+    /// The bridge the installed hooks call, nil without Agentic hooks.
+    public static func installedBridgePath(in settings: Data?, dialect: HookDialect) -> String? {
+        guard let hooks = (try? object(from: settings))?["hooks"] as? [String: Any] else { return nil }
+        let suffix = "' \(dialect.subcommand)"
+        for case let groups as [[String: Any]] in hooks.values {
+            for handler in groups.flatMap({ $0["hooks"] as? [[String: Any]] ?? [] }) where isAgenticHook(handler, dialect: dialect) {
+                guard let command = handler["command"] as? String, command.hasPrefix("'") else { continue }
+                return String(command.dropFirst().dropLast(suffix.count)).replacingOccurrences(of: "'\\''", with: "'")
+            }
+        }
+        return nil
+    }
+
+    /// Whether automatic maintenance may rewrite the hooks for `bridgePath`: they are
+    /// outdated for this bridge, or they point to a bridge that no longer exists (the app
+    /// moved). Hooks of another existing Agentic build are left alone, so test builds
+    /// never take them over.
+    public static func needsAutomaticUpdate(
+        in settings: Data?, bridgePath: String, dialect: HookDialect, fileExists: (String) -> Bool
+    ) -> Bool {
+        guard let installed = installedBridgePath(in: settings, dialect: dialect),
+              needsUpdate(in: settings, bridgePath: bridgePath, dialect: dialect)
+        else { return false }
+        return installed == bridgePath || !fileExists(installed)
+    }
+
     /// Returns the settings with Agentic's hooks for `bridgePath`, replacing older ones.
     public static func install(into settings: Data?, bridgePath: String, dialect: HookDialect) throws -> Data {
         var root = try object(from: settings)

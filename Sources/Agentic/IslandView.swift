@@ -36,11 +36,11 @@ struct IslandView: View {
                     .padding([.horizontal, .bottom], Theme.Metrics.contentPadding)
                     .padding(.horizontal, shoulderRadius)
                     .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
-                if model.selectedTab == .home {
-                    settingsButton
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .transition(.opacity)
-                }
+                notchRowButton
+                    .padding(.trailing, Theme.Metrics.contentPadding + shoulderRadius)
+                    .frame(height: model.layout.notch.height)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(.opacity)
             } else if model.showsSides {
                 collapsedSides
                     .padding(.horizontal, shoulderRadius)
@@ -109,11 +109,15 @@ struct IslandView: View {
         return (sessions.count, waiting ? Theme.Colors.statusYellow : Theme.Colors.textTertiary)
     }
 
-    /// Opens the settings; sits on the notch row, top right, only in the home tab.
-    private var settingsButton: some View {
-        SettingsGearButton()
-            .padding(.trailing, Theme.Metrics.contentPadding + shoulderRadius)
-            .frame(height: model.layout.notch.height)
+    /// Top right on the notch row: the gear in Home, the hook refresh in Claude and Codex tabs.
+    @ViewBuilder
+    private var notchRowButton: some View {
+        let tab = model.selectedTab
+        if tab == .home {
+            SettingsGearButton()
+        } else if tab.isAgentTab, let agent = tab.agent, let dialect = HookMaintenance.dialect(forAgent: agent) {
+            HookRefreshButton(dialect: dialect, maintenance: model.hookMaintenance)
+        }
     }
 }
 

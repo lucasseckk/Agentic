@@ -77,3 +77,36 @@ struct DisplayChoiceTests {
         #expect(DisplayChoice.builtIn.screenIndex(in: [], activeScreenID: nil) == nil)
     }
 }
+
+struct HookMaintenanceRuleTests {
+    let current = "/Users/me/Developer/Agentic/build/Agentic.app/Contents/MacOS/agentic-bridge"
+
+    @Test func readsInstalledBridgePath() throws {
+        let path = "/Users/me/It's here/agentic-bridge"
+        let settings = try HookInstaller.install(into: nil, bridgePath: path, dialect: .claude)
+        #expect(HookInstaller.installedBridgePath(in: settings, dialect: .claude) == path)
+        #expect(HookInstaller.installedBridgePath(in: settings, dialect: .codex) == nil)
+        #expect(HookInstaller.installedBridgePath(in: nil, dialect: .claude) == nil)
+    }
+
+    @Test func updatesOutdatedHooksOfThisBridge() throws {
+        let settings = try HookInstaller.install(into: nil, bridgePath: current, dialect: .claude)
+        let old = Data(String(decoding: settings, as: UTF8.self).replacingOccurrences(of: "620", with: "200").utf8)
+        #expect(HookInstaller.needsAutomaticUpdate(in: old, bridgePath: current, dialect: .claude) { _ in true })
+        #expect(!HookInstaller.needsAutomaticUpdate(in: settings, bridgePath: current, dialect: .claude) { _ in true })
+    }
+
+    @Test func takesOverHooksOfAMovedApp() throws {
+        let settings = try HookInstaller.install(into: nil, bridgePath: "/old/agentic-bridge", dialect: .codex)
+        #expect(HookInstaller.needsAutomaticUpdate(in: settings, bridgePath: current, dialect: .codex) { _ in false })
+    }
+
+    @Test func leavesHooksOfAnotherExistingBuildAlone() throws {
+        let settings = try HookInstaller.install(into: nil, bridgePath: "/other/build/agentic-bridge", dialect: .claude)
+        #expect(!HookInstaller.needsAutomaticUpdate(in: settings, bridgePath: current, dialect: .claude) { _ in true })
+    }
+
+    @Test func neverInstallsHooksOnItsOwn() {
+        #expect(!HookInstaller.needsAutomaticUpdate(in: nil, bridgePath: current, dialect: .claude) { _ in true })
+    }
+}

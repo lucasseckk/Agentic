@@ -12,6 +12,8 @@ final class HookSetup {
     private(set) var isInstalled = false
     /// Installed by an older Agentic or for another bridge path.
     private(set) var needsUpdate = false
+    /// Outdated in a way maintenance may fix on its own (see `HookInstaller.needsAutomaticUpdate`).
+    private(set) var needsAutomaticUpdate = false
     private(set) var lastBackupURL: URL?
     private(set) var errorMessage: String?
 
@@ -34,6 +36,9 @@ final class HookSetup {
         let settings = currentSettings()
         isInstalled = HookInstaller.isInstalled(in: settings, dialect: dialect)
         needsUpdate = HookInstaller.needsUpdate(in: settings, bridgePath: bridgePath, dialect: dialect)
+        needsAutomaticUpdate = HookInstaller.needsAutomaticUpdate(
+            in: settings, bridgePath: bridgePath, dialect: dialect, fileExists: FileManager.default.fileExists(atPath:)
+        )
     }
 
     /// The settings file as it would look after installing, for the preview.
