@@ -4,7 +4,9 @@ import SwiftUI
 
 /// Recent notifications, reviews, assignments, mentions, and authored pull requests.
 struct GitHubView: View {
-    let service: GitHubService
+    @Environment(IslandModel.self) private var model
+
+    private var service: GitHubService { model.githubService }
 
     var body: some View {
         Group {
@@ -42,21 +44,22 @@ struct GitHubView: View {
                 Image(systemName: symbol(for: item.kind))
                     .font(Theme.Fonts.body)
                     .foregroundStyle(item.isUnread ? Theme.Colors.accent : Theme.Colors.textSecondary)
-                    .frame(width: 18)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                        .font(Theme.Fonts.title)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                        .lineLimit(1)
-                    HStack {
-                        Text(item.repository)
-                        Spacer(minLength: Theme.Metrics.rowSpacing)
-                        Text(item.updatedAt.formatted(.relative(presentation: .named)))
-                    }
+                    .frame(width: Theme.Metrics.iconSize)
+                Text(item.title)
+                    .font(Theme.Fonts.title)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: Theme.Metrics.rowSpacing)
+                Text(item.repository)
                     .font(Theme.Fonts.body)
                     .foregroundStyle(Theme.Colors.textSecondary)
-                }
+                    .lineLimit(1)
+                Text(item.updatedAt.formatted(.relative(presentation: .named)))
+                    .font(Theme.Fonts.body)
+                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .lineLimit(1)
             }
+            .frame(height: Theme.Metrics.rowHeight)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
