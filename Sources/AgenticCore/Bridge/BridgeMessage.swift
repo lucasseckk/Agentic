@@ -64,14 +64,20 @@ public struct PermissionRequest: Codable, Equatable, Identifiable, Sendable {
     /// Options of a choice question; empty for a plain permission request.
     public var options: [String]
     public var date: Date
+    /// What "always allow" would store, checked by the hook (#78); nil hides that answer.
+    public var alwaysAllowScope: String?
 
-    public init(id: UUID = UUID(), session: SessionInfo, title: String, detail: String? = nil, options: [String] = [], date: Date = .now) {
+    public init(
+        id: UUID = UUID(), session: SessionInfo, title: String, detail: String? = nil, options: [String] = [],
+        date: Date = .now, alwaysAllowScope: String? = nil
+    ) {
         self.id = id
         self.session = session
         self.title = title
         self.detail = detail
         self.options = options
         self.date = date
+        self.alwaysAllowScope = alwaysAllowScope
     }
 }
 

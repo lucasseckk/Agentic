@@ -7,13 +7,14 @@ public enum QuickAnswer: String, CaseIterable, Sendable {
     case always
 
     /// The decision this shortcut means for `request`, or nil if it does not apply.
-    /// For a choice question "yes" picks the first option and "always" does nothing.
+    /// For a choice question "yes" picks the first option and "always" does nothing; "always"
+    /// also does nothing without a checked rule to store (#78).
     public func decision(for request: PermissionRequest) -> PermissionDecision? {
         switch (self, request.isQuestion) {
         case (.yes, false): .allow
         case (.yes, true): .choose(0)
         case (.no, _): .deny
-        case (.always, false): .allowAlways
+        case (.always, false): request.alwaysAllowScope == nil ? nil : .allowAlways
         case (.always, true): nil
         }
     }

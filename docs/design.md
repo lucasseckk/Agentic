@@ -65,7 +65,8 @@ Wartet eine Anfrage und ist die Island zu, hängt statt der ganzen Island ein kl
 der Notch (580 pt breit, 64 pt unter der Notch, untere Ecken 24 pt): links die Figur des Agents
 in einem Ring, der mit der Antwortzeit abläuft und mit der Figur die Farbe wechselt (bei 180 s je
 eine Minute grün, gelb, rot), daneben Titel
-und Befehl, rechts Nein / Immer / Ja bzw. bis zu drei Optionen einer Frage. Ein Klick auf den
+und Befehl, darunter klein „Immer: <Regel>“, rechts Nein / Immer / Ja bzw. bis zu drei Optionen einer
+Frage. „Immer“ erscheint nur mit geprüfter Regel (#78). Ein Klick auf den
 Text öffnet die ganze Island im Tab des Agents (z. B. für eine Begründung); „+n“ zählt weitere
 wartende Anfragen. Hovern öffnet bei wartender Anfrage nicht die ganze Island.
 
