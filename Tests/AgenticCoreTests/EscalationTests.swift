@@ -23,3 +23,15 @@ struct EscalationTests {
         #expect(EscalationStage.leavingProgress(elapsed: 200, timeout: 180) == 1)
     }
 }
+
+struct RequestTimeoutTests {
+    @Test func defaultIsThreeMinutesWithStageChangesEverySixtySeconds() {
+        let timeout = AgenticDefaults.defaultRequestTimeout
+        #expect(timeout == 180)
+        #expect(EscalationStage(elapsed: 59, timeout: timeout) == .happy)
+        #expect(EscalationStage(elapsed: 60, timeout: timeout) == .impatient)
+        #expect(EscalationStage(elapsed: 119, timeout: timeout) == .impatient)
+        #expect(EscalationStage(elapsed: 120, timeout: timeout) == .angry)
+        #expect(EscalationStage(elapsed: 177, timeout: timeout) == .leaving)
+    }
+}

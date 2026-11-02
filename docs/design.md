@@ -63,15 +63,17 @@ SF Pro (Systemschrift), Monospace = SF Mono.
 
 Wartet eine Anfrage und ist die Island zu, hängt statt der ganzen Island ein kleines Menü unter
 der Notch (580 pt breit, 64 pt unter der Notch, untere Ecken 24 pt): links die Figur des Agents
-in einem Ring, der mit der Antwortzeit abläuft (grün, ab 50 % gelb, ab 20 % rot), daneben Titel
+in einem Ring, der mit der Antwortzeit abläuft und mit der Figur die Farbe wechselt (bei 180 s je
+eine Minute grün, gelb, rot), daneben Titel
 und Befehl, rechts Nein / Immer / Ja bzw. bis zu drei Optionen einer Frage. Ein Klick auf den
 Text öffnet die ganze Island im Tab des Agents (z. B. für eine Begründung); „+n“ zählt weitere
 wartende Anfragen. Hovern öffnet bei wartender Anfrage nicht die ganze Island.
 
-Im selben Menü erscheint kurz eine Meldung, wenn ein PR gemergt wurde, an dem ich beteiligt bin
-(Merge-Symbol in `mergePurple`, PR-Titel, „Gemergt in <Repo>“). Sie verschwindet nach 6 s, ein
-Klick öffnet den PR im Browser. Anfragen haben Vorrang; mehrere Merges kommen nacheinander, die
-ältesten zuerst. Merges von vor dem App-Start bleiben still.
+Im selben Menü wartet ein neuer PR, an dem ich beteiligt bin (grünes PR-Symbol, „#Nr Titel“,
+„Neuer PR in <Repo>“), bis ich reagiere: ✕ blendet aus, **Anzeigen** öffnet ihn im Browser,
+**Mergen** fragt erst „wirklich mergen?“ (Abbrechen / Ja, mergen) und macht dann einen
+Squash-Merge samt Löschen des Branches. Fehler stehen rot in der zweiten Zeile. Agent-Anfragen
+haben Vorrang; PRs von vor dem App-Start bleiben still.
 
 ## Eingeklappt
 

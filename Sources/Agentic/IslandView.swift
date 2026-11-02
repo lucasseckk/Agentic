@@ -70,9 +70,13 @@ struct IslandView: View {
                 )
                 .id(oldest.id)
                 .modifier(MenuPlacement(notchHeight: model.layout.notch.height, shoulderRadius: shoulderRadius))
-            } else if model.showsMenu, let merge = model.mergeNotice {
-                MergeNoticeView(merge: merge) { model.githubService.dismissMerge(merge) }
-                    .id(merge.id)
+            } else if model.showsMenu, let pullRequest = model.pullRequestNotice {
+                PullRequestMenu(
+                    pullRequest: pullRequest,
+                    onMerge: { try await model.githubService.merge(pullRequest) },
+                    onDismiss: { model.githubService.dismiss(pullRequest) }
+                )
+                    .id(pullRequest.id)
                     .modifier(MenuPlacement(notchHeight: model.layout.notch.height, shoulderRadius: shoulderRadius))
             } else if model.showsSides {
                 collapsedSides
