@@ -40,7 +40,7 @@ SF Pro (Systemschrift), Monospace = SF Mono.
 | `body` | 12 pt, regular | Status-Text, Interpret, Uhrzeit |
 | `mono` | 12 pt, SF Mono | Befehle und Dateipfade in Anfragen |
 | `tab` | 13 pt, semibold | Tab-Beschriftung |
-| `month` | 24 pt, bold | Monat in der Tagesleiste |
+| `month` | 24 pt, bold | Monatskürzel (Nov, Okt) links neben der Tagesleiste |
 | `caption` | 10 pt, semibold, Großbuchstaben | Wochentage über den Tageszahlen |
 
 ## Formen und Abstände
