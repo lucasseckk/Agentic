@@ -5,6 +5,7 @@ import SwiftUI
 /// Music source and the calendars the Home tab shows.
 struct HomeSettings: View {
     @AppStorage(MusicSource.defaultsKey) private var musicSource = MusicSource.automatic
+    @AppStorage(MeetingReminderLead.defaultsKey) private var meetingReminder = MeetingReminderLead.standard
 
     var body: some View {
         Form {
@@ -15,6 +16,14 @@ struct HomeSettings: View {
                     Label("Quelle", systemImage: "music.note")
                 }
                 .help("Automatisch zeigt die App, die gerade spielt; spielen beide, die zuletzt gestartete.")
+            }
+            Section("Termine") {
+                Picker(selection: $meetingReminder) {
+                    ForEach(MeetingReminderLead.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    Label("Erinnerung", systemImage: "bell")
+                }
+                .help("Fällige Termine erscheinen eine Minute unter der Notch, Online-Meetings mit „Beitreten“.")
             }
             CalendarSelection()
         }

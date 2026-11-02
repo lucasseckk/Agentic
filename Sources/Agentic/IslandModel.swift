@@ -13,6 +13,7 @@ final class IslandModel {
     let musicService = MusicService()
     let hookMaintenance = HookMaintenance()
     let githubService = GitHubService()
+    let meetingService = MeetingReminderService()
     let shelfService = ShelfService()
     var isExpanded = false
     /// True while the collapsed island shows content beside the notch. Always on, since
@@ -21,8 +22,12 @@ final class IslandModel {
     var selectedTab: IslandTab = .home
     /// While a request waits and the island is closed, a small menu hangs below the notch
     /// instead of the whole island opening (#53).
-    /// New pull requests also wait there (#71); agent requests go first.
-    var showsMenu: Bool { !isExpanded && (!hub.pendingRequests.isEmpty || pullRequestNotice != nil) }
+    /// Due meetings (#76) and new pull requests (#71) also wait there, in this order after
+    /// agent requests.
+    var showsMenu: Bool {
+        !isExpanded && (!hub.pendingRequests.isEmpty || meetingAlert != nil || pullRequestNotice != nil)
+    }
+    var meetingAlert: MeetingReminderService.Alert? { meetingService.pending.first }
     var pullRequestNotice: PullRequestNotice? { githubService.pendingPullRequests.first }
     /// The request whose reason field is open; the island then stays open and takes
     /// keyboard input until it is answered or closed.
