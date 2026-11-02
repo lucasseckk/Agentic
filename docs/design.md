@@ -59,6 +59,15 @@ SF Pro (Systemschrift), Monospace = SF Mono.
 - Animationen: Feder `spring(duration: 0.35, bounce: 0.2)` für Auf- und Zuklappen,
   sonst `easeInOut(0.2)`.
 
+## Anfrage-Menü
+
+Wartet eine Anfrage und ist die Island zu, hängt statt der ganzen Island ein kleines Menü unter
+der Notch (580 pt breit, 64 pt unter der Notch, untere Ecken 24 pt): links die Figur des Agents
+in einem Ring, der mit der Antwortzeit abläuft (grün, ab 50 % gelb, ab 20 % rot), daneben Titel
+und Befehl, rechts Nein / Immer / Ja bzw. bis zu drei Optionen einer Frage. Ein Klick auf den
+Text öffnet die ganze Island im Tab des Agents (z. B. für eine Begründung); „+n“ zählt weitere
+wartende Anfragen. Hovern öffnet bei wartender Anfrage nicht die ganze Island.
+
 ## Eingeklappt
 
 ```

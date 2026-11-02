@@ -43,6 +43,17 @@ struct IslandLayoutTests {
         #expect(rect.height == 33)
     }
 
+    @Test func menuHangsCenteredBelowTheNotchInsideThePanel() {
+        let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right)
+        let menu = layout.menuRect
+        #expect(menu.midX == layout.notch.midX)
+        #expect(menu.maxY == screen.maxY)
+        #expect(menu.height == 33 + IslandLayout.menuSize.height)
+        #expect(layout.panelFrame.contains(menu))
+        #expect(layout.hoverRect(isExpanded: false, showsSides: true, showsMenu: true) == menu)
+        #expect(layout.hoverRect(isExpanded: true, showsSides: true, showsMenu: true) == layout.expandedRect)
+    }
+
     @Test func narrowerEarsShrinkTheCollapsedIsland() {
         let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right, earWidth: 24)
         let rect = layout.collapsedRect(showsSides: true)

@@ -3,6 +3,9 @@ import CoreGraphics
 /// Geometry of the island in screen coordinates (origin bottom-left, like AppKit).
 public struct IslandLayout: Equatable, Sendable {
     public static let expandedSize = CGSize(width: 630, height: 248)
+    /// The small menu under the notch for a waiting request or a short notice; the height
+    /// is what it adds below the notch.
+    public static let menuSize = CGSize(width: 580, height: 64)
     /// Size of the floating pill on screens without a notch.
     public static let fallbackNotchSize = CGSize(width: 200, height: 32)
     /// Gap between the menu bar and the floating pill.
@@ -55,11 +58,19 @@ public struct IslandLayout: Equatable, Sendable {
         return CGRect(x: notch.midX - width / 2, y: notch.maxY - height, width: width, height: height)
     }
 
+    /// The small menu, centered under the notch and aligned to the top of the screen.
+    public var menuRect: CGRect {
+        let width = max(Self.menuSize.width, collapsedRect(showsSides: true).width)
+        let height = notch.height + Self.menuSize.height
+        return CGRect(x: notch.midX - width / 2, y: notch.maxY - height, width: width, height: height)
+    }
+
     /// The panel always has the expanded size; the collapsed island is drawn inside it.
     public var panelFrame: CGRect { expandedRect }
 
     /// The area that keeps the island open (or opens it) while the cursor is inside.
-    public func hoverRect(isExpanded: Bool, showsSides: Bool) -> CGRect {
-        isExpanded ? expandedRect : collapsedRect(showsSides: showsSides)
+    public func hoverRect(isExpanded: Bool, showsSides: Bool, showsMenu: Bool = false) -> CGRect {
+        if isExpanded { return expandedRect }
+        return showsMenu ? menuRect : collapsedRect(showsSides: showsSides)
     }
 }

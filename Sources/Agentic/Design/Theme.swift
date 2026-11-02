@@ -31,6 +31,9 @@ enum Theme {
         static let expandedBottomRadius: CGFloat = 30
         static let expandedShoulderRadius: CGFloat = 14
         static let contentPadding: CGFloat = 20
+        /// The small menu below the notch for requests and notices.
+        static let menuBottomRadius: CGFloat = 24
+        static let menuPadding: CGFloat = 18
         static let capsuleHeight: CGFloat = 26
         static let capsulePadding: CGFloat = 11
         static let artworkSize: CGFloat = 72

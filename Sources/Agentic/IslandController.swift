@@ -83,8 +83,12 @@ final class IslandController {
     private func updateHover() {
         // Typing a reason keeps the island open even if the cursor wanders off.
         guard !isPinnedOpen, model.editingReasonFor == nil else { return }
-        let isInside = model.layout.hoverRect(isExpanded: model.isExpanded, showsSides: model.showsSides).contains(NSEvent.mouseLocation)
+        let isInside = model.layout.hoverRect(
+            isExpanded: model.isExpanded, showsSides: model.showsSides, showsMenu: model.showsMenu
+        ).contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !isInside
+        // The request menu takes clicks but stays small; it opens the island on request.
+        if model.showsMenu { return }
         guard model.isExpanded != isInside else { return }
         // Opening with waiting requests shows the tab of the oldest one.
         if isInside, let oldest = model.hub.pendingRequests.first {
@@ -106,6 +110,8 @@ final class IslandController {
             Task { @MainActor in self?.observeRequests() }
         }
         hotKeys?.isEnabled = !requests.isEmpty
+        // The menu appears or goes away under a resting cursor.
+        updateHover()
         if let editing = model.editingReasonFor, !requests.contains(where: { $0.id == editing }) {
             model.editingReasonFor = nil
         }
