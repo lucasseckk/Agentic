@@ -7,21 +7,24 @@ struct MusicView: View {
     var body: some View {
         Group {
             if service.hasTrack {
-                HStack(spacing: Theme.Metrics.rowSpacing) {
-                    artwork
-                    VStack(alignment: .leading, spacing: Theme.Metrics.rowSpacing) {
+                // Narrow column: cover with title beside it, controls underneath.
+                VStack(alignment: .leading, spacing: Theme.Metrics.rowSpacing) {
+                    HStack(spacing: Theme.Metrics.rowSpacing) {
+                        artwork
                         VStack(alignment: .leading, spacing: 2) {
                             Text(service.title)
                                 .font(Theme.Fonts.title)
                                 .foregroundStyle(Theme.Colors.textPrimary)
+                                .lineLimit(2)
                             Text(service.artist)
                                 .font(Theme.Fonts.body)
                                 .foregroundStyle(Theme.Colors.textSecondary)
+                                .lineLimit(1)
                         }
-                        .lineLimit(1)
-                        controls
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    controls
+                        .frame(maxWidth: .infinity)
                 }
             } else {
                 Text("Keine Musik")
@@ -44,7 +47,7 @@ struct MusicView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: Theme.Metrics.rowSpacing) {
+        HStack(spacing: Theme.Metrics.sectionSpacing + 6) {
             control("backward.fill", label: "Vorheriger Titel", action: service.previous)
             control(service.isPlaying ? "pause.fill" : "play.fill", label: "Wiedergabe", action: service.playPause)
             control("forward.fill", label: "Nächster Titel", action: service.next)
