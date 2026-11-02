@@ -17,31 +17,31 @@ enum Theme {
     }
 
     enum Fonts {
-        static let title = Font.system(size: 15, weight: .semibold)
-        static let body = Font.system(size: 13)
-        static let mono = Font.system(size: 13, design: .monospaced)
-        static let tab = Font.system(size: 15, weight: .semibold)
-        static let month = Font.system(size: 30, weight: .bold)
-        static let caption = Font.system(size: 11, weight: .semibold)
+        static let title = Font.system(size: 13, weight: .semibold)
+        static let body = Font.system(size: 12)
+        static let mono = Font.system(size: 12, design: .monospaced)
+        static let tab = Font.system(size: 13, weight: .semibold)
+        static let month = Font.system(size: 24, weight: .bold)
+        static let caption = Font.system(size: 10, weight: .semibold)
     }
 
     enum Metrics {
         static let collapsedBottomRadius: CGFloat = 10
         static let collapsedShoulderRadius: CGFloat = 6
-        static let expandedBottomRadius: CGFloat = 38
-        static let expandedShoulderRadius: CGFloat = 18
-        static let contentPadding: CGFloat = 28
-        static let capsuleHeight: CGFloat = 32
-        static let capsulePadding: CGFloat = 14
-        static let artworkSize: CGFloat = 96
-        static let artworkRadius: CGFloat = 16
-        static let rowHeight: CGFloat = 36
-        static let rowSpacing: CGFloat = 12
+        static let expandedBottomRadius: CGFloat = 30
+        static let expandedShoulderRadius: CGFloat = 14
+        static let contentPadding: CGFloat = 20
+        static let capsuleHeight: CGFloat = 26
+        static let capsulePadding: CGFloat = 11
+        static let artworkSize: CGFloat = 72
+        static let artworkRadius: CGFloat = 12
+        static let rowHeight: CGFloat = 28
+        static let rowSpacing: CGFloat = 9
         static let statusPillSize: CGFloat = 8
         /// Symbols in the expanded island: gear, music controls.
-        static let iconSize: CGFloat = 17
+        static let iconSize: CGFloat = 14
         /// Spacing between the tab bar and the tab content.
-        static let sectionSpacing: CGFloat = 20
+        static let sectionSpacing: CGFloat = 14
     }
 
     enum Animations {

@@ -12,7 +12,7 @@ struct RequestCard: View {
     @FocusState private var reasonFieldFocused: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: 12) {
             statusRing
             VStack(alignment: .leading, spacing: 4) {
                 header

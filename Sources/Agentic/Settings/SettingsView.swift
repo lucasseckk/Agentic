@@ -58,7 +58,7 @@ private struct GeneralSettings: View {
 }
 
 private struct AppearancePicker: View {
-    @AppStorage(IslandAppearance.defaultsKey) private var appearance = IslandAppearance.classic.rawValue
+    @AppStorage(IslandAppearance.defaultsKey) private var appearance = IslandAppearance.standard.rawValue
 
     var body: some View {
         Section {
