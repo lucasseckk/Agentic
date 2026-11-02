@@ -101,14 +101,15 @@ struct CalendarView: View {
                 Text(event.isAllDay ? "ganztägig" : event.startDate.formatted(date: .omitted, time: .shortened))
                     .font(Theme.Fonts.body)
                     .foregroundStyle(Theme.Colors.textSecondary)
-                    .frame(width: 58, alignment: .leading)
+                    .lineLimit(1)
+                    .frame(width: 78, alignment: .leading)
                 Text(event.title)
                     .font(Theme.Fonts.title)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            .frame(height: Theme.Metrics.rowHeight)
+            .frame(maxWidth: .infinity, minHeight: Theme.Metrics.rowHeight, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

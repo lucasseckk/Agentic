@@ -5,7 +5,7 @@ public struct IslandLayout: Equatable, Sendable {
     /// Width added left and right of the notch when the island shows side content
     /// (status pill, music wave, agent figure).
     public static let earWidth: CGFloat = 32
-    public static let expandedSize = CGSize(width: 560, height: 220)
+    public static let expandedSize = CGSize(width: 840, height: 330)
     /// Size of the floating pill on screens without a notch.
     public static let fallbackNotchSize = CGSize(width: 200, height: 32)
     /// Gap between the menu bar and the floating pill.
