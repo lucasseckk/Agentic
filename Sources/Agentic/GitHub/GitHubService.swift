@@ -1,6 +1,7 @@
 import AgenticCore
 import Foundation
 import Observation
+import Synchronization
 
 /// Loads the GitHub entries visible to the authenticated gh user. Refreshes in the
 /// background every five minutes, so the tab counter stays current while the tab is closed.
@@ -76,7 +77,8 @@ final class GitHubService {
             items = []
             message = "Bitte melde dich mit „gh auth login“ bei GitHub an."
         } catch {
-            message = "GitHub konnte nicht geladen werden."
+            // Keep what was loaded before; the message only replaces an empty list (#99).
+            if items.isEmpty { message = "GitHub konnte nicht geladen werden." }
         }
     }
 
@@ -94,22 +96,36 @@ final class GitHubService {
 }
 
 private struct GitHubClient: Sendable {
+    /// `gh auth token` once per app run instead of on every refresh; cleared when GitHub
+    /// rejects it (#99).
+    private static let cachedToken = Mutex<String?>(nil)
+
+    /// Builds the feed from every source that answered; one failed search (e.g. the search
+    /// limit) no longer drops the whole feed (#99).
     func fetchFeed() async throws -> [GitHubFeedItem] {
         let token = try await authToken()
-        async let notifications = request(path: "/notifications", token: token)
-        async let reviews = search("is:open review-requested:@me", token: token)
-        async let assigned = search("is:open assignee:@me", token: token)
-        async let mentions = search("is:open mentions:@me", token: token)
-        async let authored = search("is:open author:@me", token: token)
+        async let notifications = section { try GitHubFeed.parseNotifications(await request(path: "/notifications", token: token)) }
+        async let reviews = section {
+            try GitHubFeed.parseSearchResults(await search("is:open review-requested:@me", token: token), kindOverride: .pullRequest)
+        }
+        async let assigned = section { try GitHubFeed.parseSearchResults(await search("is:open assignee:@me", token: token)) }
+        async let mentions = section {
+            try GitHubFeed.parseSearchResults(await search("is:open mentions:@me", token: token), kindOverride: .mention)
+        }
+        async let authored = section { try GitHubFeed.parseSearchResults(await search("is:open author:@me", token: token)) }
 
-        let payloads = try await (notifications, reviews, assigned, mentions, authored)
-        return try GitHubFeed.merged([
-            GitHubFeed.parseNotifications(payloads.0),
-            GitHubFeed.parseSearchResults(payloads.1, kindOverride: .pullRequest),
-            GitHubFeed.parseSearchResults(payloads.2),
-            GitHubFeed.parseSearchResults(payloads.3, kindOverride: .mention),
-            GitHubFeed.parseSearchResults(payloads.4),
-        ])
+        let sections = await [notifications, reviews, assigned, mentions, authored]
+        let loaded = sections.compactMap { try? $0.get() }
+        guard !loaded.isEmpty else { try sections[0].get(); return [] }
+        return GitHubFeed.merged(loaded)
+    }
+
+    private func section(_ load: @Sendable () async throws -> [GitHubFeedItem]) async -> Result<[GitHubFeedItem], Error> {
+        do {
+            return .success(try await load())
+        } catch {
+            return .failure(error)
+        }
     }
 
     func fetchOpenPullRequests() async throws -> [PullRequestNotice] {
@@ -157,7 +173,7 @@ private struct GitHubClient: Sendable {
         var components = URLComponents(string: "https://api.github.com\(path)")
         components?.queryItems = queryItems.isEmpty ? nil : queryItems
         guard let url = components?.url else { throw GitHubClientError.invalidResponse }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, timeoutInterval: 20)
         request.httpMethod = method
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
@@ -168,13 +184,25 @@ private struct GitHubClient: Sendable {
         request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue("Agentic", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, 200..<300 ~= response.statusCode else {
-            throw GitHubClientError.invalidResponse
+        guard let response = response as? HTTPURLResponse else { throw GitHubClientError.invalidResponse }
+        if response.statusCode == 401 {
+            Self.cachedToken.withLock { $0 = nil }
+            throw GitHubClientError.notAuthenticated
         }
+        guard 200..<300 ~= response.statusCode else { throw GitHubClientError.invalidResponse }
         return data
     }
 
     private func authToken() async throws -> String {
+        if let token = Self.cachedToken.withLock({ $0 }) { return token }
+        let token = try await Self.tokenFromGH()
+        Self.cachedToken.withLock { $0 = token }
+        return token
+    }
+
+    /// Asks `gh` for the token, giving up after ten seconds (e.g. a locked keychain) so a
+    /// hanging `gh` cannot stop every later refresh (#99).
+    private static func tokenFromGH() async throws -> String {
         try await Task.detached(priority: .utility) {
             let process = Process()
             let homebrewGH = "/opt/homebrew/bin/gh"
@@ -190,9 +218,16 @@ private struct GitHubClient: Sendable {
             process.standardError = FileHandle.nullDevice
             do {
                 try process.run()
-                process.waitUntilExit()
             } catch {
                 throw GitHubClientError.notAuthenticated
+            }
+            let deadline = Date.now.addingTimeInterval(10)
+            while process.isRunning, Date.now < deadline {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard !process.isRunning else {
+                process.terminate()
+                throw GitHubClientError.invalidResponse
             }
             guard process.terminationStatus == 0 else { throw GitHubClientError.notAuthenticated }
             let token = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
