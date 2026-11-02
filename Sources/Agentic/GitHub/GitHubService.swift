@@ -12,12 +12,12 @@ final class GitHubService {
     private(set) var message: String?
 
     var unreadCount: Int { items.count(where: \.isUnread) }
-    /// Merges not yet shown below the notch, oldest first (#54).
-    private(set) var pendingMerges: [MergeNotice] = []
-    @ObservationIgnored private var announcedMerges: Set<String> = []
-    /// Merges from before the app started stay quiet. `AGENTIC_MERGES_SINCE=<ISO 8601>`
+    /// New pull requests waiting below the notch for the user, oldest first (#71).
+    private(set) var pendingPullRequests: [PullRequestNotice] = []
+    @ObservationIgnored private var announcedPullRequests: Set<String> = []
+    /// Pull requests opened before the app started stay quiet. `AGENTIC_PRS_SINCE=<ISO 8601>`
     /// moves that point back, e.g. to check the notice.
-    @ObservationIgnored private let startDate = ProcessInfo.processInfo.environment["AGENTIC_MERGES_SINCE"]
+    @ObservationIgnored private let startDate = ProcessInfo.processInfo.environment["AGENTIC_PRS_SINCE"]
         .flatMap { try? Date($0, strategy: .iso8601) } ?? .now
 
     /// Opening the tab refreshes at most this often; the search API allows 30 requests a
@@ -27,22 +27,28 @@ final class GitHubService {
 
     init() {
         Task { [weak self] in await self?.refreshPeriodically() }
-        Task { [weak self] in await self?.watchMerges() }
+        Task { [weak self] in await self?.watchPullRequests() }
     }
 
-    /// Removes the merge shown below the notch, after a few seconds or a click.
-    func dismissMerge(_ merge: MergeNotice) {
-        pendingMerges.removeAll { $0.id == merge.id }
+    /// Removes a pull request from the notch, after it was opened, merged or dismissed.
+    func dismiss(_ pullRequest: PullRequestNotice) {
+        pendingPullRequests.removeAll { $0.id == pullRequest.id }
     }
 
-    /// Looks for new merges every minute, so the notice comes soon after the merge. One
-    /// search request a minute stays well below the limit next to the feed refresh.
-    private func watchMerges() async {
+    /// Squash-merges the pull request and deletes its branch, as done by hand so far.
+    func merge(_ pullRequest: PullRequestNotice) async throws {
+        try await GitHubClient().merge(pullRequest)
+        Task { await refresh() }
+    }
+
+    /// Looks for new pull requests every minute. One search request a minute stays well
+    /// below the limit next to the feed refresh.
+    private func watchPullRequests() async {
         while !Task.isCancelled {
-            if let merges = try? await GitHubClient().fetchMerges() {
-                let new = MergeNotice.new(in: merges, since: startDate, announced: announcedMerges)
-                announcedMerges.formUnion(new.map(\.id))
-                pendingMerges.append(contentsOf: new)
+            if let pullRequests = try? await GitHubClient().fetchOpenPullRequests() {
+                let new = PullRequestNotice.new(in: pullRequests, since: startDate, announced: announcedPullRequests)
+                announcedPullRequests.formUnion(new.map(\.id))
+                pendingPullRequests.append(contentsOf: new)
             }
             do {
                 try await Task.sleep(for: .seconds(60))
@@ -106,8 +112,26 @@ private struct GitHubClient: Sendable {
         ])
     }
 
-    func fetchMerges() async throws -> [MergeNotice] {
-        try await MergeNotice.parse(search(MergeNotice.searchQuery, token: authToken()))
+    func fetchOpenPullRequests() async throws -> [PullRequestNotice] {
+        try await PullRequestNotice.parse(search(PullRequestNotice.searchQuery, token: authToken()))
+    }
+
+    func merge(_ pullRequest: PullRequestNotice) async throws {
+        let token = try await authToken()
+        let detailsData = try await request(path: pullRequest.apiPath, queryItems: [], token: token)
+        let details = try JSONDecoder().decode(PullRequestDetails.self, from: detailsData)
+        guard details.mergeable != false else { throw GitHubClientError.notMergeable }
+        _ = try await request(
+            path: pullRequest.mergePath, queryItems: [], token: token,
+            method: "PUT", body: ["merge_method": "squash", "sha": details.head.sha]
+        )
+        // Only branches in the same repository are deleted, never a fork's.
+        if details.head.repo?.fullName == pullRequest.repository {
+            _ = try? await request(
+                path: "/repos/\(pullRequest.repository)/git/refs/heads/\(details.head.ref)", queryItems: [], token: token,
+                method: "DELETE"
+            )
+        }
     }
 
     private func search(_ query: String, token: String) async throws -> Data {
@@ -126,12 +150,19 @@ private struct GitHubClient: Sendable {
     private func request(
         path: String,
         queryItems: [URLQueryItem] = [URLQueryItem(name: "per_page", value: "50")],
-        token: String
+        token: String,
+        method: String = "GET",
+        body: [String: String]? = nil
     ) async throws -> Data {
         var components = URLComponents(string: "https://api.github.com\(path)")
-        components?.queryItems = queryItems
+        components?.queryItems = queryItems.isEmpty ? nil : queryItems
         guard let url = components?.url else { throw GitHubClientError.invalidResponse }
         var request = URLRequest(url: url)
+        request.httpMethod = method
+        if let body {
+            request.httpBody = try JSONEncoder().encode(body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2026-03-10", forHTTPHeaderField: "X-GitHub-Api-Version")
@@ -172,7 +203,36 @@ private struct GitHubClient: Sendable {
     }
 }
 
-private enum GitHubClientError: Error {
+private enum GitHubClientError: LocalizedError {
     case notAuthenticated
     case invalidResponse
+    case notMergeable
+
+    var errorDescription: String? {
+        switch self {
+        case .notAuthenticated: "Nicht bei GitHub angemeldet (gh auth login)."
+        case .invalidResponse: "GitHub hat den Merge abgelehnt."
+        case .notMergeable: "Nicht mergebar, z. B. wegen Konflikten."
+        }
+    }
+}
+
+/// The fields of a pull request needed to merge it safely.
+private struct PullRequestDetails: Decodable {
+    let mergeable: Bool?
+    let head: Head
+
+    struct Head: Decodable {
+        let ref: String
+        let sha: String
+        let repo: Repository?
+    }
+
+    struct Repository: Decodable {
+        let fullName: String
+
+        enum CodingKeys: String, CodingKey {
+            case fullName = "full_name"
+        }
+    }
 }

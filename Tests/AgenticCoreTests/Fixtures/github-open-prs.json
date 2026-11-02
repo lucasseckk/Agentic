@@ -1,0 +1,28 @@
+{
+  "total_count": 3,
+  "items": [
+    {
+      "title": "Anleitung für manuelle Tests",
+      "number": 70,
+      "created_at": "2026-11-02T11:20:00Z",
+      "html_url": "https://github.com/lucasseckk/Agentic/pull/70",
+      "repository_url": "https://api.github.com/repos/lucasseckk/Agentic",
+      "pull_request": { "url": "https://api.github.com/repos/lucasseckk/Agentic/pulls/70" }
+    },
+    {
+      "title": "Älterer PR",
+      "number": 12,
+      "created_at": "2026-10-30T09:00:00Z",
+      "html_url": "https://github.com/lucasseckk/Other/pull/12",
+      "repository_url": "https://api.github.com/repos/lucasseckk/Other",
+      "pull_request": { "url": "https://api.github.com/repos/lucasseckk/Other/pulls/12" }
+    },
+    {
+      "title": "Ein Issue, kein PR",
+      "number": 71,
+      "created_at": "2026-11-02T11:30:00Z",
+      "html_url": "https://github.com/lucasseckk/Agentic/issues/71",
+      "repository_url": "https://api.github.com/repos/lucasseckk/Agentic"
+    }
+  ]
+}

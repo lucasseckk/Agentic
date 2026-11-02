@@ -21,9 +21,9 @@ final class IslandModel {
     var selectedTab: IslandTab = .home
     /// While a request waits and the island is closed, a small menu hangs below the notch
     /// instead of the whole island opening (#53).
-    /// New merges also show there briefly (#54); requests go first.
-    var showsMenu: Bool { !isExpanded && (!hub.pendingRequests.isEmpty || mergeNotice != nil) }
-    var mergeNotice: MergeNotice? { githubService.pendingMerges.first }
+    /// New pull requests also wait there (#71); agent requests go first.
+    var showsMenu: Bool { !isExpanded && (!hub.pendingRequests.isEmpty || pullRequestNotice != nil) }
+    var pullRequestNotice: PullRequestNotice? { githubService.pendingPullRequests.first }
     /// The request whose reason field is open; the island then stays open and takes
     /// keyboard input until it is answered or closed.
     var editingReasonFor: UUID? {

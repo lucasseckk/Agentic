@@ -55,7 +55,8 @@ struct RequestMenu: View {
         request.isQuestion ? (request.detail ?? request.title) : request.detail
     }
 
-    /// The figure escalates, the ring empties with the remaining answer time.
+    /// The figure escalates, the ring empties with the remaining answer time and changes
+    /// colour with the figure's stage.
     private var countdownRing: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let timeout = AgenticDefaults.requestTimeout
@@ -65,7 +66,7 @@ struct RequestMenu: View {
                 Circle().fill(Theme.Colors.fill)
                 Circle()
                     .trim(from: 0, to: fraction)
-                    .stroke(ringColor(fraction), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .stroke(ringColor(EscalationStage(elapsed: context.date.timeIntervalSince(request.date), timeout: timeout)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.5), value: fraction)
                 EscalatingFigure(agent: request.session.agent, since: request.date, pixelSize: 2)
@@ -75,11 +76,12 @@ struct RequestMenu: View {
         }
     }
 
-    private func ringColor(_ fraction: Double) -> Color {
-        switch fraction {
-        case 0.5...: Theme.Colors.statusGreen
-        case 0.2...: Theme.Colors.statusYellow
-        default: Theme.Colors.statusRed
+    /// In step with the figure: green, yellow and red for one minute each at 180 s.
+    private func ringColor(_ stage: EscalationStage) -> Color {
+        switch stage {
+        case .happy: Theme.Colors.statusGreen
+        case .impatient: Theme.Colors.statusYellow
+        case .angry, .leaving: Theme.Colors.statusRed
         }
     }
 
