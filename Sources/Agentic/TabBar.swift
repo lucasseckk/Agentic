@@ -10,7 +10,7 @@ struct TabBar: View {
     @Namespace private var selectionNamespace
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             ForEach(IslandTab.allCases) { tab in
                 Button {
                     withAnimation(Theme.Animations.standard) { selection = tab }

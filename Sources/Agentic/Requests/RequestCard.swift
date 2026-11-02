@@ -12,7 +12,7 @@ struct RequestCard: View {
     @FocusState private var reasonFieldFocused: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 16) {
             statusRing
             VStack(alignment: .leading, spacing: 4) {
                 header
@@ -39,8 +39,8 @@ struct RequestCard: View {
     private var statusRing: some View {
         Circle()
             .fill(Theme.Colors.fill)
-            .frame(width: 32, height: 32)
-            .overlay(EscalatingFigure(agent: request.session.agent, since: request.date, pixelSize: 1.75))
+            .frame(width: 44, height: 44)
+            .overlay(EscalatingFigure(agent: request.session.agent, since: request.date, pixelSize: 2.4))
     }
 
     @ViewBuilder

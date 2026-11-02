@@ -18,7 +18,7 @@ struct AgentTabView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: Theme.Metrics.sectionSpacing) {
                     ForEach(requests) { request in
                         RequestCard(
                             request: request,

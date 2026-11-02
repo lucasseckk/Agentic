@@ -11,8 +11,6 @@ final class CalendarService: NSObject {
     static let hiddenCalendarIDsKey = "calendar.hiddenCalendarIDs"
 
     private(set) var events: [EKEvent] = []
-    /// Today's events that have not ended yet, for the Home tab's counter.
-    private(set) var todayEventCount = 0
     private(set) var authorizationStatus = EKEventStore.authorizationStatus(for: .event)
     private(set) var selectedDate = Calendar.current.startOfDay(for: Date())
     private(set) var today = Calendar.current.startOfDay(for: Date())
@@ -89,19 +87,14 @@ final class CalendarService: NSObject {
         }
     }
 
-    /// Also called when the island opens, so the counter drops events that ended meanwhile.
+    /// Also called when the island opens, so events that ended meanwhile drop out.
     func reload() {
         authorizationStatus = EKEventStore.authorizationStatus(for: .event)
         guard hasFullAccess else {
             events = []
-            todayEventCount = 0
             return
         }
-        let now = Date()
-        events = visibleEvents(on: selectedDate, now: now)
-        todayEventCount = Calendar.current.isDate(selectedDate, inSameDayAs: now)
-            ? events.count
-            : visibleEvents(on: now, now: now).count
+        events = visibleEvents(on: selectedDate, now: Date())
     }
 
     private func visibleEvents(on day: Date, now: Date) -> [EKEvent] {

@@ -36,20 +36,22 @@ SF Pro (Systemschrift), Monospace = SF Mono.
 
 | Stil | Größe / Gewicht | Verwendung |
 |---|---|---|
-| `title` | 13 pt, semibold | Projektname, Anfrage-Titel, Songtitel, Termintitel |
-| `body` | 12 pt, regular | Status-Text, Interpret, Uhrzeit |
-| `mono` | 12 pt, SF Mono | Befehle und Dateipfade in Anfragen |
-| `tab` | 13 pt, semibold | Tab-Beschriftung |
-| `month` | 22 pt, bold | Monat in der Tagesleiste |
-| `caption` | 10 pt, semibold, Großbuchstaben | Wochentage über den Tageszahlen |
+| `title` | 15 pt, semibold | Projektname, Anfrage-Titel, Songtitel, Termintitel |
+| `body` | 13 pt, regular | Status-Text, Interpret, Uhrzeit |
+| `mono` | 13 pt, SF Mono | Befehle und Dateipfade in Anfragen |
+| `tab` | 15 pt, semibold | Tab-Beschriftung |
+| `month` | 30 pt, bold | Monat in der Tagesleiste |
+| `caption` | 11 pt, semibold, Großbuchstaben | Wochentage über den Tageszahlen |
 
 ## Formen und Abstände
 
 - Eingeklappt: Notch-Höhe, untere Ecken 10 pt, Schultern 6 pt (`NotchShape`).
-- Aufgeklappt: untere Ecken 28 pt, Schultern 14 pt, Innenabstand 20 pt seitlich und unten.
-- Buttons und Tab-Pillen: Kapselform, Höhe 26 pt, Innenabstand 12 pt horizontal.
-- Cover: 64 × 64 pt, Ecken 10 pt.
-- Listenzeilen: 28 pt hoch, 8 pt Abstand.
+- Aufgeklappt: 840 × 330 pt, untere Ecken 38 pt, Schultern 18 pt, Innenabstand 28 pt seitlich
+  und unten, 20 pt zwischen Tab-Leiste und Inhalt.
+- Buttons und Tab-Pillen: Kapselform, Höhe 32 pt, Innenabstand 14 pt horizontal.
+- Cover: 96 × 96 pt, Ecken 16 pt.
+- Listenzeilen: 36 pt hoch, 12 pt Abstand.
+- Symbole (Zahnrad, Steuerung): 17 pt bzw. 20 pt.
 - Animationen: Feder `spring(duration: 0.35, bounce: 0.2)` für Auf- und Zuklappen,
   sonst `easeInOut(0.2)`.
 
@@ -65,13 +67,13 @@ pill            Welle bzw. Figur
   Bei offener Anfrage stattdessen die Pixel-Figur des Agents, ggf. mit kleiner Zahl.
 - Die Island klappt **nie von selbst** auf, nur bei Hover.
 - **Ohne Notch** (externer Bildschirm): dieselbe Island als schwebende Pille 6 pt unter der
-  Menüleiste, oben mittig, ohne Schultern; aufgeklappt mit 28 pt Radius an allen Ecken.
+  Menüleiste, oben mittig, ohne Schultern; aufgeklappt mit 38 pt Radius an allen Ecken.
 
 ## Aufgeklappt: Rahmen
 
 ```
 ┌───────────────────── [ Notch ] ──────────────────── ⚙ ┐
-│  ( Claude 2 )   Codex 1    Home                         │
+│  ( Claude 2 )  Codex 1  GitHub 3  Ablage  Home          │
 │                                                         │
 │  Inhalt des Tabs                                        │
 └─────────────────────────────────────────────────────────┘
@@ -80,9 +82,10 @@ pill            Welle bzw. Figur
 - **Tab-Leiste** oben links unter der Notch-Zeile: Text-Pillen. Aktiver Tab mit
   `fill`-Hintergrund und `textPrimary`, inaktive Tabs ohne Hintergrund in `textTertiary`.
 - Hinter dem Tab-Namen ein **Zähler**: bei Agent-Tabs die Zahl der Sessions, gelb wenn
-  eine Anfrage wartet; beim Home-Tab die Zahl der heutigen Termine in `accent`.
+  eine Anfrage wartet; beim GitHub-Tab die ungelesenen Einträge in `accent`. Ablage und
+  Home haben keinen Zähler.
 - Agent-Tabs heißen wie der zugewiesene Agent („Claude“, „Codex“, eigener Name).
-- **Zahnrad** oben rechts auf Höhe der Notch-Zeile (13 pt, `textSecondary`), öffnet die
+- **Zahnrad** oben rechts auf Höhe der Notch-Zeile (17 pt, `textSecondary`), öffnet die
   Einstellungen. Nur sichtbar im Home-Tab.
 
 ## Agent-Tab
@@ -104,7 +107,7 @@ pill            Welle bzw. Figur
                                     Immer erlauben · Begründung …
 ```
 
-- Links ein runder Status-Ring (28 pt, `fill`) mit gelbem Punkt bzw. der Pixel-Figur.
+- Links ein runder Status-Ring (44 pt, `fill`) mit gelbem Punkt bzw. der Pixel-Figur.
 - Titel: „<Projekt> möchte <Tool> verwenden“ (`title`); darunter Befehl/Datei in `mono`,
   `textSecondary`, max. 2 Zeilen.
 - Rechts **Nein** (`fill`, `textPrimary`) und **Ja** (`accent`, Weiß) als Kapseln.
@@ -124,7 +127,7 @@ pill            Welle bzw. Figur
 
 - Zwei Spalten, getrennt durch eine 1-pt-Linie (`fill`).
 - **Musik (links):** Cover, Titel (`title`), Interpret (`body`, `textSecondary`),
-  darunter ⏮ ⏯ ⏭ als SF Symbols in Weiß (16 pt), ohne Hintergrund.
+  darunter ⏮ ⏯ ⏭ als SF Symbols in Weiß (20 pt), ohne Hintergrund.
 - **Kalender (rechts):**
   - Kopf: Monat (`month`) links, daneben die **Tagesleiste**: Wochentag (`caption`) über
     Tageszahl (`title`). Horizontal wischbar bzw. scrollbar, ca. 7 Tage sichtbar.

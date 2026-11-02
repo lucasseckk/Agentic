@@ -54,7 +54,7 @@ struct MusicView: View {
     private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 16))
+                .font(.system(size: Theme.Metrics.iconSize + 3))
                 .foregroundStyle(Theme.Colors.textPrimary)
         }
         .buttonStyle(.plain)

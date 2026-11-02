@@ -12,14 +12,14 @@ extension IslandTab {
 
     /// Defaults key of the tab's agent, e.g. "tab.agent1".
     var agentDefaultsKey: String? {
-        self == .home ? nil : "tab.\(rawValue)"
+        isAgentTab ? "tab.\(rawValue)" : nil
     }
 
     var defaultAgent: String? {
         switch self {
         case .agent1: "claude"
         case .agent2: "codex"
-        case .home: nil
+        case .github, .shelf, .home: nil
         }
     }
 
@@ -43,7 +43,7 @@ extension IslandTab {
     }
 
     func shows(agent: String) -> Bool {
-        self != .home && Self.tab(forAgent: agent) == self
+        isAgentTab && Self.tab(forAgent: agent) == self
     }
 }
 

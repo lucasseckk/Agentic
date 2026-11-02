@@ -91,7 +91,7 @@ struct IslandView: View {
     }
 
     private var expandedContent: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Theme.Metrics.sectionSpacing) {
             TabBar(selection: $model.selectedTab, counter: counter(for:))
 
             TabPlaceholder(tab: model.selectedTab)
@@ -99,13 +99,10 @@ struct IslandView: View {
         }
     }
 
-    /// Agent tabs count their sessions, yellow while one of them waits for an answer;
-    /// Home counts today's remaining events.
+    /// Agent tabs count their sessions, yellow while one of them waits for an answer.
+    /// Only agent and GitHub tabs have counters (PO decision, #40).
     private func counter(for tab: IslandTab) -> (value: Int, color: Color)? {
-        guard tab != .home else {
-            let count = model.calendarService.todayEventCount
-            return count > 0 ? (count, Theme.Colors.accent) : nil
-        }
+        guard tab.isAgentTab else { return nil }
         let sessions = model.hub.tracker.sessions(where: tab.shows(agent:))
         guard !sessions.isEmpty else { return nil }
         let waiting = sessions.contains { $0.status == .waiting }
@@ -129,8 +126,30 @@ private struct TabPlaceholder: View {
             if let agent = tab.agent {
                 AgentTabView(tab: tab, agent: agent)
             }
+        case .github:
+            ComingSoon(title: "GitHub", detail: "Neueste PRs, Issues und Erwähnungen (#37)")
+        case .shelf:
+            ComingSoon(title: "Ablage", detail: "Zwischenablage und Datei-Ablage (#38)")
         case .home:
             HomeView()
         }
+    }
+}
+
+/// Placeholder for tabs whose content is still being built.
+private struct ComingSoon: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(title)
+                .font(Theme.Fonts.title)
+                .foregroundStyle(Theme.Colors.textSecondary)
+            Text(detail)
+                .font(Theme.Fonts.body)
+                .foregroundStyle(Theme.Colors.textTertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

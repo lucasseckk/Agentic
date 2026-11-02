@@ -10,7 +10,7 @@ struct SettingsGearButton: View {
             openSettings()
         } label: {
             Image(systemName: "gearshape.fill")
-                .font(.system(size: 13))
+                .font(.system(size: Theme.Metrics.iconSize))
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .contentShape(.rect)
         }
