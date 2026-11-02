@@ -8,6 +8,39 @@ public enum ShelfRules {
         addedAt.addingTimeInterval(lifetime)
     }
 
+    /// Name for files without a usable name of their own.
+    public static let fallbackFilename = "Datei"
+
+    /// Reduces a name from outside (drag source, HTTP header) to a single plain filename, so
+    /// it cannot leave the shelf directory (#85): only the last path component counts, both
+    /// `/` and `\` separate, control characters and `:` go, and leading dots are dropped, as
+    /// hidden files would never expire. Overlong names are shortened, keeping the extension.
+    public static func safeFilename(_ name: String?) -> String {
+        let lastComponent = (name ?? "")
+            .split(whereSeparator: { $0 == "/" || $0 == "\\" })
+            .last.map(String.init) ?? ""
+        var cleaned = String(lastComponent.unicodeScalars.filter { scalar in
+            !CharacterSet.controlCharacters.contains(scalar) && scalar != ":"
+        })
+        .trimmingCharacters(in: .whitespaces)
+        while cleaned.hasPrefix(".") { cleaned.removeFirst() }
+        guard !cleaned.isEmpty else { return fallbackFilename }
+        let maxBytes = 200
+        guard cleaned.utf8.count > maxBytes else { return cleaned }
+        let pathExtension = (cleaned as NSString).pathExtension
+        let suffix = pathExtension.isEmpty || pathExtension.utf8.count > 20 ? "" : "." + pathExtension
+        var base = suffix.isEmpty ? cleaned : String(cleaned.dropLast(suffix.count))
+        while base.utf8.count + suffix.utf8.count > maxBytes { base.removeLast() }
+        return base + suffix
+    }
+
+    /// True if `file` lies directly in `directory`, after resolving `..` and symlinks.
+    public static func isDirectChild(_ file: URL, of directory: URL) -> Bool {
+        let parent = file.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
+        return parent.path == directory.standardizedFileURL.resolvingSymlinksInPath().path
+            && !["", ".", ".."].contains(file.lastPathComponent)
+    }
+
     public static func uniqueFilename(_ preferredName: String, existingNames: Set<String>) -> String {
         guard existingNames.contains(preferredName) else { return preferredName }
         let url = URL(fileURLWithPath: preferredName)
