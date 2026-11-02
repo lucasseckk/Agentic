@@ -11,18 +11,23 @@ struct IslandView: View {
 
     private var shoulderRadius: CGFloat {
         if model.layout.isFloating { return 0 }
-        return model.isExpanded ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius
+        return model.isExpanded || model.showsMenu ? Theme.Metrics.expandedShoulderRadius : Theme.Metrics.collapsedShoulderRadius
     }
 
     private var bottomRadius: CGFloat {
-        model.isExpanded ? Theme.Metrics.expandedBottomRadius : Theme.Metrics.collapsedBottomRadius
+        if model.isExpanded { return Theme.Metrics.expandedBottomRadius }
+        return model.showsMenu ? Theme.Metrics.menuBottomRadius : Theme.Metrics.collapsedBottomRadius
     }
 
     /// The island body plus the shoulders that blend into the menu bar.
     private var size: CGSize {
-        let body = model.isExpanded
-            ? CGSize(width: model.layout.expandedRect.width - 2 * shoulderRadius, height: model.layout.expandedRect.height)
-            : model.layout.collapsedRect(showsSides: model.showsSides).size
+        let body = if model.isExpanded {
+            CGSize(width: model.layout.expandedRect.width - 2 * shoulderRadius, height: model.layout.expandedRect.height)
+        } else if model.showsMenu {
+            CGSize(width: model.layout.menuRect.width - 2 * shoulderRadius, height: model.layout.menuRect.height)
+        } else {
+            model.layout.collapsedRect(showsSides: model.showsSides).size
+        }
         return CGSize(width: body.width + 2 * shoulderRadius, height: body.height)
     }
 
@@ -41,6 +46,22 @@ struct IslandView: View {
                     .frame(height: model.layout.notch.height)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.opacity)
+            } else if model.showsMenu, let oldest = model.hub.pendingRequests.first {
+                RequestMenu(
+                    request: oldest,
+                    count: model.hub.pendingRequests.count,
+                    onDecision: { model.hub.respond(to: oldest, with: $0) },
+                    onOpen: {
+                        model.selectedTab = IslandTab.tab(forAgent: oldest.session.agent)
+                        model.isExpanded = true
+                    }
+                )
+                .id(oldest.id)
+                .padding(.top, model.layout.notch.height + 4)
+                .padding(.horizontal, Theme.Metrics.menuPadding + shoulderRadius)
+                .padding(.bottom, Theme.Metrics.menuPadding - 4)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
             } else if model.showsSides {
                 collapsedSides
                     .padding(.horizontal, shoulderRadius)
@@ -51,6 +72,7 @@ struct IslandView: View {
         .frame(width: size.width, height: size.height)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(Theme.Animations.island, value: model.isExpanded)
+        .animation(Theme.Animations.island, value: model.showsMenu)
         .preferredColorScheme(.dark)
         .environment(model)
     }
@@ -94,7 +116,7 @@ struct IslandView: View {
     /// Fades the collapsed island's sides and bottom so it blends into a bright menu bar.
     /// The mask reaches above the top edge, so the island stays solid at the screen edge.
     private var featherMask: some View {
-        let feather = model.isExpanded ? 0 : model.islandStyle.feather
+        let feather = model.isExpanded || model.showsMenu ? 0 : model.islandStyle.feather
         return NotchShape(shoulderRadius: shoulderRadius, bottomRadius: bottomRadius)
             .fill(.black)
             .padding(.horizontal, feather)

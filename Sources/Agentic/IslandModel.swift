@@ -19,6 +19,9 @@ final class IslandModel {
     /// the status pill is always visible (PO decision); kept as a switch for the layout.
     var showsSides = true
     var selectedTab: IslandTab = .home
+    /// While a request waits and the island is closed, a small menu hangs below the notch
+    /// instead of the whole island opening (#53).
+    var showsMenu: Bool { !isExpanded && !hub.pendingRequests.isEmpty }
     /// The request whose reason field is open; the island then stays open and takes
     /// keyboard input until it is answered or closed.
     var editingReasonFor: UUID? {
