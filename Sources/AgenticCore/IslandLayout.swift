@@ -73,4 +73,12 @@ public struct IslandLayout: Equatable, Sendable {
         if isExpanded { return expandedRect }
         return showsMenu ? menuRect : collapsedRect(showsSides: showsSides)
     }
+
+    /// Whether the cursor is in the hover area. Unlike `CGRect.contains` this includes
+    /// the top edge: a cursor pushed against the top of the screen reports `y == maxY`,
+    /// which is where fast or sideways movements into the notch end up.
+    public func isHovering(_ point: CGPoint, isExpanded: Bool, showsSides: Bool, showsMenu: Bool = false) -> Bool {
+        let rect = hoverRect(isExpanded: isExpanded, showsSides: showsSides, showsMenu: showsMenu)
+        return point.x >= rect.minX && point.x < rect.maxX && point.y >= rect.minY && point.y <= rect.maxY
+    }
 }
