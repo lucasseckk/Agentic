@@ -76,6 +76,9 @@ final class GitHubService {
         } catch GitHubClientError.notAuthenticated {
             items = []
             message = "Bitte melde dich mit „gh auth login“ bei GitHub an."
+        } catch GitHubClientError.cliMissing {
+            items = []
+            message = "GitHub CLI nicht gefunden. Installiere sie mit „brew install gh“ und melde dich mit „gh auth login“ an."
         } catch {
             // Keep what was loaded before; the message only replaces an empty list (#99).
             if items.isEmpty { message = "GitHub konnte nicht geladen werden." }
@@ -204,15 +207,10 @@ private struct GitHubClient: Sendable {
     /// hanging `gh` cannot stop every later refresh (#99).
     private static func tokenFromGH() async throws -> String {
         try await Task.detached(priority: .utility) {
+            guard let gh = GitHubCLI.path() else { throw GitHubClientError.cliMissing }
             let process = Process()
-            let homebrewGH = "/opt/homebrew/bin/gh"
-            if FileManager.default.isExecutableFile(atPath: homebrewGH) {
-                process.executableURL = URL(fileURLWithPath: homebrewGH)
-                process.arguments = ["auth", "token"]
-            } else {
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-                process.arguments = ["gh", "auth", "token"]
-            }
+            process.executableURL = URL(fileURLWithPath: gh)
+            process.arguments = ["auth", "token"]
             let output = Pipe()
             process.standardOutput = output
             process.standardError = FileHandle.nullDevice
@@ -240,12 +238,14 @@ private struct GitHubClient: Sendable {
 
 private enum GitHubClientError: LocalizedError {
     case notAuthenticated
+    case cliMissing
     case invalidResponse
     case notMergeable
 
     var errorDescription: String? {
         switch self {
         case .notAuthenticated: "Nicht bei GitHub angemeldet (gh auth login)."
+        case .cliMissing: "GitHub CLI nicht gefunden (brew install gh)."
         case .invalidResponse: "GitHub hat den Merge abgelehnt."
         case .notMergeable: "Nicht mergebar, z. B. wegen Konflikten."
         }
