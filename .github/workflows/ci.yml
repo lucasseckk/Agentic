@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Läuft auch für Pull Requests aus Forks: nur Lesezugriff, keine Secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Swift-Version
+        run: swift --version
+      - name: Bauen (Warnungen sind Fehler)
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Testen
+        run: swift test

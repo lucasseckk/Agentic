@@ -18,3 +18,4 @@ open build/Agentic.app
 Agents melden sich über `agentic-bridge` (liegt in `Agentic.app/Contents/MacOS/`) beim
 lokalen Socket der App. Protokoll und Beispiele: [docs/protocol.md](docs/protocol.md).
 Manuelle Tests ohne echten Agent: [docs/testing.md](docs/testing.md).
+CI und Schutz für `main`: [docs/release.md](docs/release.md).
