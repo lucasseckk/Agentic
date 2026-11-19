@@ -5,7 +5,7 @@ struct AgenticApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra("Agentic", systemImage: "capsule.fill") {
+        MenuBarExtra {
             SettingsLink {
                 Text("Einstellungen …")
             }
@@ -15,6 +15,8 @@ struct AgenticApp: App {
                 NSApp.terminate(nil)
             }
             .keyboardShortcut("q")
+        } label: {
+            Image(nsImage: MenuBarIcon.image)
         }
 
         Settings {
