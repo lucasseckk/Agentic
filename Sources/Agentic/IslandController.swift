@@ -83,9 +83,9 @@ final class IslandController {
     private func updateHover() {
         // Typing a reason keeps the island open even if the cursor wanders off.
         guard !isPinnedOpen, model.editingReasonFor == nil else { return }
-        let isInside = model.layout.hoverRect(
-            isExpanded: model.isExpanded, showsSides: model.showsSides, showsMenu: model.showsMenu
-        ).contains(NSEvent.mouseLocation)
+        let isInside = model.layout.isHovering(
+            NSEvent.mouseLocation, isExpanded: model.isExpanded, showsSides: model.showsSides, showsMenu: model.showsMenu
+        )
         panel.ignoresMouseEvents = !isInside
         // The request menu takes clicks but stays small; it opens the island on request.
         if model.showsMenu { return }

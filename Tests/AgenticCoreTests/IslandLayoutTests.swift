@@ -75,4 +75,12 @@ struct IslandLayoutTests {
         #expect(!layout.hoverRect(isExpanded: false, showsSides: false).contains(belowNotch))
         #expect(layout.hoverRect(isExpanded: true, showsSides: false).contains(belowNotch))
     }
+
+    @Test func hoverIncludesTheTopEdgeOfTheScreen() {
+        let layout = IslandLayout(screenFrame: screen, auxiliaryTopLeftArea: left, auxiliaryTopRightArea: right)
+        let atTopEdge = CGPoint(x: layout.notch.midX, y: screen.maxY)
+        #expect(layout.isHovering(atTopEdge, isExpanded: false, showsSides: false))
+        #expect(layout.isHovering(atTopEdge, isExpanded: true, showsSides: false))
+        #expect(!layout.isHovering(CGPoint(x: layout.notch.minX - 1, y: screen.maxY), isExpanded: false, showsSides: false))
+    }
 }
