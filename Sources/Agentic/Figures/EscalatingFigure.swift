@@ -42,9 +42,27 @@ struct EscalatingFigure: View {
         case .leaving: 0.14
         }
         let step = Int(time / stepDuration)
-        let pixels = figure.frame(stage: stage, step: step)
-        let colors = figure.colors(for: stage)
-        return Canvas { context, _ in
+        return PixelCanvas(
+            pixels: figure.frame(stage: stage, step: step), colors: figure.colors(for: stage), pixelSize: pixelSize
+        )
+        .offset(x: stage == .angry ? (step % 2 == 0 ? -0.75 : 0.75) : 0, y: jumpOffset(stage: stage, step: step))
+    }
+
+    /// Happy figures hop: stand, crouch, up, up.
+    private func jumpOffset(stage: EscalationStage, step: Int) -> CGFloat {
+        guard stage == .happy else { return 0 }
+        return [0, pixelSize, -3 * pixelSize, -2 * pixelSize][step % 4]
+    }
+}
+
+/// Draws one frame of a `PixelFigure`.
+struct PixelCanvas: View {
+    let pixels: [[Character]]
+    let colors: [Character: Color]
+    let pixelSize: CGFloat
+
+    var body: some View {
+        Canvas { context, _ in
             for (y, row) in pixels.enumerated() {
                 for (x, pixel) in row.enumerated() {
                     guard let color = colors[pixel] else { continue }
@@ -54,13 +72,6 @@ struct EscalatingFigure: View {
             }
         }
         .frame(width: CGFloat(PixelFigure.width) * pixelSize, height: CGFloat(PixelFigure.height) * pixelSize)
-        .offset(x: stage == .angry ? (step % 2 == 0 ? -0.75 : 0.75) : 0, y: jumpOffset(stage: stage, step: step))
-    }
-
-    /// Happy figures hop: stand, crouch, up, up.
-    private func jumpOffset(stage: EscalationStage, step: Int) -> CGFloat {
-        guard stage == .happy else { return 0 }
-        return [0, pixelSize, -3 * pixelSize, -2 * pixelSize][step % 4]
     }
 }
 

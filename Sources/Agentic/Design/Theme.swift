@@ -8,6 +8,8 @@ enum Theme {
         static let textSecondary = Color.white.opacity(0.55)
         static let textTertiary = Color.white.opacity(0.35)
         static let fill = Color.white.opacity(0.12)
+        /// Background of a session card in an agent tab.
+        static let cardFill = Color.white.opacity(0.06)
         static let accent = Color.blue
 
         static let statusGreen = Color(red: 0x34 / 255, green: 0xC7 / 255, blue: 0x59 / 255)
@@ -42,6 +44,13 @@ enum Theme {
         static let artworkRadius: CGFloat = 12
         static let rowHeight: CGFloat = 28
         static let rowSpacing: CGFloat = 9
+        /// Session cards in an agent tab.
+        static let cardRadius: CGFloat = 12
+        static let cardPadding: CGFloat = 10
+        static let cardSpacing: CGFloat = 6
+        static let sessionDotSize: CGFloat = 7
+        /// Status capsule next to the project name.
+        static let badgeHeight: CGFloat = 16
         static let statusPillSize: CGFloat = 8
         /// Symbols in the expanded island: gear, music controls.
         static let iconSize: CGFloat = 14

@@ -119,12 +119,28 @@ pill            Welle bzw. Figur
 ## Agent-Tab
 
 ```
-  ●  Agentic                         Läuft: git push origin main
-  ●  portfolio                                         Fertig
+╭──────────────────────────────────────────────────────────╮
+│ ●  👾  Agentic  ( Arbeitet )                       4 Min │
+│         git push origin main                             │
+╰──────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────╮
+│ ●  👾  portfolio  ( Fertig )                       1 Std │  ← gedimmt
+│         Zuletzt: swift test                              │
+╰──────────────────────────────────────────────────────────╯
 ```
 
-- Zeile: Statuspunkt (6 pt) · Projektname (`title`) · rechtsbündig Status (`body`,
-  `textSecondary`), einzeilig gekürzt. Laufzeit am Zeilenende in `textTertiary`.
+- Jede Session ist eine Kachel: Fläche `cardFill` (Weiß 6 %), Ecken 12 pt, Innenabstand
+  10 pt seitlich und 7 pt oben/unten, 6 pt Abstand zwischen Kacheln. Keine Rahmen, keine Schatten.
+- Links der Statuspunkt (7 pt, Statusfarbe), daneben die Pixel-Figur des Agents (2 pt je
+  Pixel): läuft seitwärts, solange er arbeitet; hüpft, wenn er wartet; stampft rot nach
+  einem Timeout; steht still, wenn er fertig ist. Eigene Agents: Initiale auf einem
+  abgerundeten Quadrat in der Agent-Farbe.
+- Zeile 1: Projektname (`title`) · Status-Kapsel (`caption`, Statusfarbe auf Statusfarbe
+  15 %, 16 pt hoch: „Arbeitet“, „Wartet auf dich“, „Timeout“, „Fertig“) · rechtsbündig
+  die Laufzeit in `textTertiary`.
+- Zeile 2: aktuelle Aktion in `mono`, `textSecondary`, einzeilig am Ende gekürzt; bei
+  fertigen Sessions „Zuletzt: …“.
+- Reihenfolge: wartet → Timeout → arbeitet → fertig; fertige Kacheln mit 60 % Deckkraft.
 - Offene Anfragen stehen über den Sessions als Anfrage-Karten.
 
 ## Anfrage-Karte
