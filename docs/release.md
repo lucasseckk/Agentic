@@ -1,5 +1,57 @@
 # Veröffentlichung
 
+## Zwei Wege zum App-Bundle
+
+| | Entwicklung | Release |
+| --- | --- | --- |
+| Befehl | `./scripts/build-app.sh` bzw. `install-app.sh` | `./scripts/release.sh` |
+| Zertifikat | keins nötig; „Agentic Local Signing“ (`setup-signing.sh`) oder ad hoc | Developer ID Application (Apple Developer Program) |
+| Hardened Runtime | nein | ja, mit `Resources/Agentic.entitlements` |
+| Notarisierung | nein | ja, Ticket angeheftet |
+| Ergebnis | `build/Agentic.app` | `build/Agentic-<Version>.zip` + SHA-256 |
+
+Die Entitlements erlauben unter der Hardened Runtime nur, was die App braucht:
+Apple Events (Terminal-Fenster nach vorne holen, Musik steuern) und den Kalender.
+Eine Sandbox gibt es bewusst nicht.
+
+Gehärteten Build lokal ausprobieren, ohne Zertifikat:
+
+```sh
+AGENTIC_SIGN_IDENTITY=- ./scripts/build-app.sh
+```
+
+## Release-Build
+
+Einmalig einrichten:
+
+1. Im Apple Developer Program ein Zertifikat „Developer ID Application“ erzeugen und
+   in den Anmelde-Schlüsselbund laden. Prüfen mit
+   `security find-identity -v -p codesigning`.
+2. Zugangsdaten für die Notarisierung im Schlüsselbund ablegen (App-spezifisches
+   Passwort von appleid.apple.com):
+
+   ```sh
+   xcrun notarytool store-credentials agentic-notary \
+       --apple-id <Apple-ID> --team-id <TEAMID>
+   ```
+
+Release bauen:
+
+```sh
+export AGENTIC_SIGN_IDENTITY="Developer ID Application: <Name> (<TEAMID>)"
+export AGENTIC_NOTARY_PROFILE=agentic-notary
+./scripts/release.sh
+```
+
+Das Skript baut im Release-Modus, signiert Bridge und App mit Hardened Runtime und
+Zeitstempel, prüft beides, reicht das Bundle bei Apple ein und wartet auf das Ergebnis
+(bei Ablehnung gibt es das Notarisierungs-Log aus). Danach heftet es das Ticket an,
+prüft es mit `stapler validate` und `spctl --assess` und packt das ZIP neu. Die
+SHA-256-Prüfsumme gehört in die Release-Notizen.
+
+Vorher `CFBundleShortVersionString` und `CFBundleVersion` in `Resources/Info.plist`
+erhöhen. Zugangsdaten liegen nur im Schlüsselbund, nie im Repository.
+
 ## CI
 
 `.github/workflows/ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `main`
