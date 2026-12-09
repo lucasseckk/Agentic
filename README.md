@@ -1,6 +1,6 @@
 # Agentic
 
-Dynamic Island für macOS, die Agents im Terminal mit der Notch verbindet.
+Dynamic Island für macOS, um Agents und Github einfacher zu steuern.
 
 ## Bauen
 
