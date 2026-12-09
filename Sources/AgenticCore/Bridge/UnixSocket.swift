@@ -8,6 +8,7 @@ public enum BridgeError: Error, Equatable {
     case alreadyRunning
     case timedOut
     case connectionClosed
+    case messageTooLarge(maximumBytes: Int)
     case socketPathTooLong
     case responseIDMismatch(expected: UUID, actual: UUID)
     case insecurePermissions(String)
@@ -79,7 +80,7 @@ struct UnixSocket {
     }
 
     /// Reads up to the next newline. A nil timeout waits forever.
-    func readLine(timeout: TimeInterval?) throws -> Data {
+    func readLine(timeout: TimeInterval?, maximumBytes: Int) throws -> Data {
         let deadline = timeout.map { Date.now.addingTimeInterval($0) }
         var line = Data()
         var byte: UInt8 = 0
@@ -94,6 +95,9 @@ struct UnixSocket {
             if count == 0 { throw BridgeError.connectionClosed }
             guard count > 0 else { throw BridgeError.system("read", errno) }
             if byte == 0x0A { return line }
+            guard line.count < maximumBytes else {
+                throw BridgeError.messageTooLarge(maximumBytes: maximumBytes)
+            }
             line.append(byte)
         }
     }

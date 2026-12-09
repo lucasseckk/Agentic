@@ -2,6 +2,23 @@ import Darwin
 import Foundation
 import Synchronization
 
+/// Resource limits for the local bridge protocol.
+struct BridgeLimits: Sendable {
+    static let standard = BridgeLimits(
+        maximumMessageBytes: 1024 * 1024,
+        maximumConnections: 64,
+        maximumPendingRequests: 32,
+        initialMessageTimeout: 5,
+        maximumRequestDuration: AgenticDefaults.requestTimeoutRange.upperBound + 30
+    )
+
+    let maximumMessageBytes: Int
+    let maximumConnections: Int
+    let maximumPendingRequests: Int
+    let initialMessageTimeout: TimeInterval
+    let maximumRequestDuration: TimeInterval
+}
+
 /// Listens on the Unix socket in the app. Each connection carries one message;
 /// for a request the connection stays open until `respond` or until the bridge hangs up.
 public final class BridgeServer: Sendable {
@@ -24,24 +41,33 @@ public final class BridgeServer: Sendable {
         }
     }
 
-    /// Seconds a fresh connection may take to send its message line.
-    private static let messageTimeout: TimeInterval = 5
-
     public let socketPath: String
     private let handlers: Handlers
+    private let limits: BridgeLimits
     private let listener: UnixSocket
+    private let activeConnections = Mutex(0)
     /// Connections of unanswered requests. Only the connection's own thread closes the socket.
     private let pending = Mutex<[UUID: UnixSocket]>([:])
 
     public convenience init(socketPath: String = BridgeSocket.defaultPath, handlers: Handlers) throws {
-        try self.init(socketPath: socketPath, handlers: handlers) { path, mode in
+        try self.init(socketPath: socketPath, handlers: handlers, limits: .standard) { path, mode in
             chmod(path, mode)
         }
     }
 
-    init(socketPath: String, handlers: Handlers, setPermissions: PermissionSetter) throws {
+    convenience init(socketPath: String, handlers: Handlers, limits: BridgeLimits) throws {
+        try self.init(socketPath: socketPath, handlers: handlers, limits: limits) { path, mode in
+            chmod(path, mode)
+        }
+    }
+
+    init(
+        socketPath: String, handlers: Handlers, limits: BridgeLimits = .standard,
+        setPermissions: PermissionSetter
+    ) throws {
         self.socketPath = socketPath
         self.handlers = handlers
+        self.limits = limits
 
         let directory = URL(filePath: socketPath).deletingLastPathComponent()
         try FileManager.default.createDirectory(
@@ -106,13 +132,27 @@ public final class BridgeServer: Sendable {
                 return
             }
             let connection = UnixSocket(fd: fd)
+            let admitted = activeConnections.withLock { count in
+                guard count < limits.maximumConnections else { return false }
+                count += 1
+                return true
+            }
+            guard admitted else {
+                connection.close()
+                continue
+            }
             Thread.detachNewThread { [self] in handle(connection) }
         }
     }
 
     private func handle(_ connection: UnixSocket) {
-        defer { connection.close() }
-        guard let line = try? connection.readLine(timeout: Self.messageTimeout),
+        defer {
+            connection.close()
+            activeConnections.withLock { $0 -= 1 }
+        }
+        guard let line = try? connection.readLine(
+            timeout: limits.initialMessageTimeout, maximumBytes: limits.maximumMessageBytes
+        ),
               let message = try? BridgeCoding.decode(BridgeMessage.self, from: line)
         else { return }
 
@@ -121,20 +161,25 @@ public final class BridgeServer: Sendable {
             handlers.onEvent(event)
         case .request(let request):
             let inserted = pending.withLock { pending in
-                guard pending[request.id] == nil else { return false }
+                guard pending.count < limits.maximumPendingRequests, pending[request.id] == nil else { return false }
                 pending[request.id] = connection
                 return true
             }
             guard inserted else { return }
             handlers.onRequest(request)
-            // Returns on hangup by the bridge or on shutdown after `respond`.
-            while (try? connection.readLine(timeout: nil)) != nil {}
+            // Returns on hangup, shutdown after `respond`, unexpected input or the server deadline.
+            _ = try? connection.readLine(
+                timeout: limits.maximumRequestDuration, maximumBytes: limits.maximumMessageBytes
+            )
             let withdrawn = pending.withLock { $0.removeValue(forKey: request.id) != nil }
             if withdrawn {
                 handlers.onWithdraw(request.id)
             }
         }
     }
+
+    var activeConnectionCount: Int { activeConnections.withLock { $0 } }
+    var pendingRequestCount: Int { pending.withLock { $0.count } }
 
     private static func secureDirectory(at path: String, setPermissions: PermissionSetter) throws {
         var mode = try fileMode(at: path)
