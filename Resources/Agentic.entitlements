@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Ausnahmen der Hardened Runtime für Release-Builds (scripts/release.sh). Keine Sandbox. -->
+<plist version="1.0">
+<dict>
+    <!-- Terminal-Fenster nach vorne holen, Spotify/Apple Music steuern (NSAppleScript). -->
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
+    <!-- Termine im Home-Tab und Meeting-Erinnerungen (EventKit). -->
+    <key>com.apple.security.personal-information.calendars</key>
+    <true/>
+</dict>
+</plist>
