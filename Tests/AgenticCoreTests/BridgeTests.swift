@@ -62,6 +62,30 @@ struct BridgeCodingTests {
 struct BridgeSocketTests {
     let session = SessionInfo(agent: "codex", sessionID: "s2", cwd: "/tmp")
 
+    func limits(
+        maximumMessageBytes: Int = 1024,
+        maximumConnections: Int = 8,
+        maximumPendingRequests: Int = 4,
+        initialMessageTimeout: TimeInterval = 1,
+        maximumRequestDuration: TimeInterval = 5
+    ) -> BridgeLimits {
+        BridgeLimits(
+            maximumMessageBytes: maximumMessageBytes,
+            maximumConnections: maximumConnections,
+            maximumPendingRequests: maximumPendingRequests,
+            initialMessageTimeout: initialMessageTimeout,
+            maximumRequestDuration: maximumRequestDuration
+        )
+    }
+
+    func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<200 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return condition()
+    }
+
     /// Short path: Unix socket paths are limited to 104 bytes.
     func temporarySocketPath() -> String {
         "/tmp/agentic-test-\(UUID().uuidString.prefix(8)).sock"
@@ -71,6 +95,144 @@ struct BridgeSocketTests {
         let directory = URL(filePath: "/tmp/agentic-test-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
+    }
+
+    @Test func productionLimitsLeaveRoomForHooks() {
+        #expect(BridgeLimits.standard.maximumMessageBytes == 1024 * 1024)
+        #expect(BridgeLimits.standard.maximumConnections == 64)
+        #expect(BridgeLimits.standard.maximumPendingRequests == 32)
+        #expect(BridgeLimits.standard.initialMessageTimeout == 5)
+        #expect(BridgeLimits.standard.maximumRequestDuration > AgenticDefaults.requestTimeoutRange.upperBound)
+    }
+
+    @Test func acceptsExactMessageLimitAndRejectsTheNextByte() throws {
+        var descriptors = [Int32](repeating: -1, count: 2)
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0 else {
+            throw BridgeError.system("socketpair", errno)
+        }
+        let reader = UnixSocket(fd: descriptors[0])
+        let writer = UnixSocket(fd: descriptors[1])
+        defer {
+            reader.close()
+            writer.close()
+        }
+
+        let exact = Data(repeating: 0x61, count: 4)
+        try writer.writeLine(exact)
+        #expect(try reader.readLine(timeout: 1, maximumBytes: 4) == exact)
+
+        try writer.writeLine(Data(repeating: 0x62, count: 5))
+        #expect(throws: BridgeError.messageTooLarge(maximumBytes: 4)) {
+            try reader.readLine(timeout: 1, maximumBytes: 4)
+        }
+    }
+
+    @Test func closesIncompleteMessagesAfterTheDeadline() async throws {
+        let path = temporarySocketPath()
+        let server = try BridgeServer(
+            socketPath: path,
+            handlers: .init(onEvent: { _ in }, onRequest: { _ in }, onWithdraw: { _ in }),
+            limits: limits(initialMessageTimeout: 0.1)
+        )
+        defer { server.stop() }
+
+        let connection = try UnixSocket.connect(to: path)
+        defer { connection.close() }
+        #expect(await eventually { server.activeConnectionCount == 1 })
+        let partial = Data("{\"type\":".utf8)
+        _ = partial.withUnsafeBytes { Darwin.write(connection.fd, $0.baseAddress, $0.count) }
+
+        #expect(await eventually { server.activeConnectionCount == 0 })
+        #expect(throws: BridgeError.connectionClosed) {
+            try connection.readLine(timeout: 1, maximumBytes: 1024)
+        }
+    }
+
+    @Test func rejectsConnectionsOverTheLimitAndReleasesTheSlot() async throws {
+        let path = temporarySocketPath()
+        let server = try BridgeServer(
+            socketPath: path,
+            handlers: .init(onEvent: { _ in }, onRequest: { _ in }, onWithdraw: { _ in }),
+            limits: limits(maximumConnections: 1)
+        )
+        defer { server.stop() }
+
+        let first = try UnixSocket.connect(to: path)
+        #expect(await eventually { server.activeConnectionCount == 1 })
+        let rejected = try UnixSocket.connect(to: path)
+        #expect(throws: BridgeError.connectionClosed) {
+            try rejected.readLine(timeout: 1, maximumBytes: 1024)
+        }
+        rejected.close()
+
+        first.close()
+        #expect(await eventually { server.activeConnectionCount == 0 })
+        let next = try UnixSocket.connect(to: path)
+        #expect(await eventually { server.activeConnectionCount == 1 })
+        next.close()
+        #expect(await eventually { server.activeConnectionCount == 0 })
+    }
+
+    @Test func rejectsRequestsOverTheLimitAndReleasesTheSlot() async throws {
+        let path = temporarySocketPath()
+        let (requests, continuation) = AsyncStream.makeStream(of: PermissionRequest.self)
+        let server = try BridgeServer(
+            socketPath: path,
+            handlers: .init(onEvent: { _ in }, onRequest: { continuation.yield($0) }, onWithdraw: { _ in }),
+            limits: limits(maximumPendingRequests: 1)
+        )
+        defer { server.stop() }
+        var iterator = requests.makeAsyncIterator()
+
+        let firstRequest = PermissionRequest(session: session, title: "First")
+        let first = Task.detached { try BridgeClient(socketPath: path).ask(firstRequest, timeout: 2) }
+        #expect(await iterator.next()?.id == firstRequest.id)
+        #expect(server.pendingRequestCount == 1)
+
+        let rejected = PermissionRequest(session: session, title: "Rejected")
+        #expect(throws: BridgeError.connectionClosed) {
+            try BridgeClient(socketPath: path).ask(rejected, timeout: 1)
+        }
+
+        server.respond(to: firstRequest.id, with: .allow)
+        #expect(try await first.value == .allow)
+        #expect(await eventually { server.pendingRequestCount == 0 })
+
+        let nextRequest = PermissionRequest(session: session, title: "Next")
+        let next = Task.detached { try BridgeClient(socketPath: path).ask(nextRequest, timeout: 2) }
+        #expect(await iterator.next()?.id == nextRequest.id)
+        server.respond(to: nextRequest.id, with: .deny)
+        #expect(try await next.value == .deny)
+    }
+
+    @Test func expiresRequestsAtTheServerDeadline() async throws {
+        let path = temporarySocketPath()
+        let (requests, requestContinuation) = AsyncStream.makeStream(of: PermissionRequest.self)
+        let (withdrawals, withdrawalContinuation) = AsyncStream.makeStream(of: UUID.self)
+        let server = try BridgeServer(
+            socketPath: path,
+            handlers: .init(
+                onEvent: { _ in },
+                onRequest: { requestContinuation.yield($0) },
+                onWithdraw: { withdrawalContinuation.yield($0) }
+            ),
+            limits: limits(maximumPendingRequests: 1, maximumRequestDuration: 0.1)
+        )
+        defer { server.stop() }
+
+        let request = PermissionRequest(session: session, title: "Bash")
+        let answer = Task.detached { try BridgeClient(socketPath: path).ask(request, timeout: 2) }
+        var requestIterator = requests.makeAsyncIterator()
+        var withdrawalIterator = withdrawals.makeAsyncIterator()
+        #expect(await requestIterator.next()?.id == request.id)
+        #expect(await withdrawalIterator.next() == request.id)
+        do {
+            _ = try await answer.value
+            Issue.record("server deadline should close the request")
+        } catch {
+            #expect(error as? BridgeError == .connectionClosed)
+        }
+        #expect(await eventually { server.pendingRequestCount == 0 && server.activeConnectionCount == 0 })
     }
 
     @Test func secondServerOnLiveSocketFails() throws {

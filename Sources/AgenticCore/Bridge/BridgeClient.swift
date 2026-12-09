@@ -21,7 +21,10 @@ public struct BridgeClient: Sendable {
         let socket = try UnixSocket.connect(to: socketPath)
         defer { socket.close() }
         try socket.writeLine(BridgeCoding.encode(BridgeMessage.request(request)))
-        let response = try BridgeCoding.decode(PermissionResponse.self, from: socket.readLine(timeout: timeout))
+        let response = try BridgeCoding.decode(
+            PermissionResponse.self,
+            from: socket.readLine(timeout: timeout, maximumBytes: BridgeLimits.standard.maximumMessageBytes)
+        )
         return try response.decision(matching: request.id)
     }
 }

@@ -119,7 +119,7 @@ private struct GitHubClient: Sendable {
 
         let sections = await [notifications, reviews, assigned, mentions, authored]
         let loaded = sections.compactMap { try? $0.get() }
-        guard !loaded.isEmpty else { try sections[0].get(); return [] }
+        guard !loaded.isEmpty else { _ = try sections[0].get(); return [] }
         return GitHubFeed.merged(loaded)
     }
 
