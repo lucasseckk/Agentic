@@ -74,3 +74,9 @@ Helligkeit für das adaptive Aussehen kommt aus der privaten DisplayServices-Fun
 Meeting-, PR- und Issue-Links öffnet die App nur auf Klick im Standardbrowser.
 
 Sicherheitslücken bitte nach [SECURITY.md](SECURITY.md) melden.
+
+## Lizenz
+
+[MIT](LICENSE). Das gilt für den gesamten Inhalt des Repositorys, auch für die
+Pixel-Figuren, die als eigener Code in `Sources/Agentic/Figures/` gezeichnet werden.
+Agentic nutzt keine fremden Bild- oder Marken-Assets.
