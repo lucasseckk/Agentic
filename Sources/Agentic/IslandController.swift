@@ -20,7 +20,13 @@ final class IslandController {
 
         let hostingView = IslandHostingView(rootView: IslandView(model: model))
         hostingView.sizingOptions = []
-        panel = NotchPanel(contentView: hostingView)
+        // As the window's content view, NSHostingView shrinks the panel to the collapsed
+        // island on the first layout despite empty sizingOptions; inside a plain container
+        // it only follows the panel, whose size `positionPanel` alone decides.
+        let container = NSView()
+        hostingView.autoresizingMask = [.width, .height]
+        container.addSubview(hostingView)
+        panel = NotchPanel(contentView: container)
         hostingView.onMouseMoved = { [weak self] in self?.updateHover() }
 
         positionPanel()
