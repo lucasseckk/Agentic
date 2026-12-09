@@ -78,11 +78,10 @@ final class HookSetup {
             if let current {
                 let stamp = Date.now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
                 let backup = settingsURL.deletingLastPathComponent().appending(path: "\(settingsURL.lastPathComponent).agentic-backup-\(stamp)")
-                try current.write(to: backup)
+                try HookFileWriter.write(current, to: backup, preservingExistingPermissions: false)
                 lastBackupURL = backup
             }
-            try FileManager.default.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try updated.write(to: settingsURL, options: .atomic)
+            try HookFileWriter.write(updated, to: settingsURL, preservingExistingPermissions: true)
         } catch {
             errorMessage = error.localizedDescription
         }

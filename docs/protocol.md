@@ -7,6 +7,11 @@ das CLI `agentic-bridge`; eigene Agents können den Socket auch direkt nutzen.
   Benutzer lesbar). Die Umgebungsvariable `AGENTIC_SOCKET` überschreibt den Pfad.
 - **Format:** pro Verbindung genau eine Nachricht als JSON-Objekt in einer Zeile,
   abgeschlossen mit `\n`. Datumswerte im Format ISO 8601.
+- **Grenzen:** Eine Nachrichtenzeile darf höchstens 1 MiB groß sein. Die App akzeptiert
+  gleichzeitig höchstens 64 Verbindungen und 32 wartende Anfragen. Eine neue Verbindung
+  hat 5 Sekunden für ihre erste vollständige Zeile; eine unbeantwortete Anfrage wird
+  serverseitig spätestens 630 Sekunden nach Eingang geschlossen. Zu große, unvollständige
+  oder überzählige Verbindungen werden ohne Verarbeitung geschlossen.
 - **Läuft die App nicht,** existiert der Socket nicht oder verweigert die Verbindung.
   Der Agent fällt dann auf seinen normalen Terminal-Prompt zurück.
 
