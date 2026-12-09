@@ -32,7 +32,7 @@ struct AgentTabView: View {
                             }
                         )
                     }
-                    VStack(spacing: 0) {
+                    VStack(spacing: Theme.Metrics.cardSpacing) {
                         ForEach(sessions) { session in
                             SessionRow(session: session)
                         }
