@@ -4,3 +4,13 @@ build/
 *.xcodeproj/
 xcuserdata/
 .DS_Store
+
+# Lokale Anweisungen für Coding-Agents
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+**/AGENTS.md
+**/CLAUDE.md
+**/GEMINI.md
+.claude/
+.codex/
