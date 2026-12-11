@@ -22,4 +22,4 @@ Advisory veröffentlicht, auf Wunsch mit Nennung der meldenden Person.
 ## Sicherheitsmodell
 
 Was Agentic liest, speichert und überträgt, steht im README unter
-[Sicherheit und Datenschutz](README.md#sicherheit-und-datenschutz).
+[Sicherheit und Datenschutz](README.de.md#sicherheit-und-datenschutz).

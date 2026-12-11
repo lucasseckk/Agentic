@@ -1,82 +1,63 @@
 # Agentic
 
-Dynamic Island für macOS, um Agents und Github einfacher zu steuern.
+A Dynamic Island for macOS that sits in the notch and connects to the coding agents
+running in your terminal (Claude Code, Codex or your own). Answer permission prompts,
+check sessions and GitHub without leaving your workspace.
 
-## Bauen
+[Deutsche Version](README.de.md)
 
-Voraussetzung: macOS 26, Xcode mit Swift 6.2 oder neuer.
+<p align="center">
+  <img src="docs/images/island.png" alt="Agentic island showing a Claude permission request for git push" width="640">
+</p>
+
+## Features
+
+- **Permission prompts at the notch:** Yes, No, Always allow, or No with a reason that
+  goes back to the agent. Global shortcuts answer the oldest request.
+- **Sessions at a glance:** every Claude and Codex session with project, status and the
+  current action. A status pill in the collapsed island shows the most urgent state.
+- **GitHub:** notifications, pull requests and issues via your local `gh` login.
+- **Shelf:** drop files or links for quick access.
+- **Home:** music controls (Spotify, Apple Music) and your calendar with meeting reminders.
+
+## Build
+
+Requires macOS 26 and Xcode with Swift 6.2 or newer.
 
 ```sh
-swift build && swift test     # bauen und testen
-./scripts/build-app.sh        # build/Agentic.app samt agentic-bridge erzeugen (release)
+swift build && swift test     # build and test
+./scripts/build-app.sh        # create build/Agentic.app with agentic-bridge (release)
 open build/Agentic.app
-./scripts/install-app.sh      # nach /Applications installieren bzw. aktualisieren und starten
+./scripts/install-app.sh      # install or update in /Applications and launch
 ```
 
-## Agents anbinden
+## Connecting agents
 
-Agents melden sich über `agentic-bridge` (liegt in `Agentic.app/Contents/MacOS/`) beim
-lokalen Socket der App. Protokoll und Beispiele: [docs/protocol.md](docs/protocol.md).
-Manuelle Tests ohne echten Agent: [docs/testing.md](docs/testing.md).
-Signierte, notarisierte Release-Builds, CI und Schutz für `main`:
-[docs/release.md](docs/release.md).
+Agents talk to the app's local socket through `agentic-bridge` (in
+`Agentic.app/Contents/MacOS/`). Hooks for Claude Code and Codex are installed from the
+settings with a preview and a backup. Protocol and examples:
+[docs/protocol.md](docs/protocol.md). Manual tests without a real agent:
+[docs/testing.md](docs/testing.md). The docs are in German.
 
-## Sicherheit und Datenschutz
+## Security and privacy
 
-Agentic läuft nur lokal. Es gibt **keine Telemetrie**, keine Analyse und keinen eigenen
-Server. Netzwerkverbindungen entstehen nur in den zwei unten genannten Fällen.
+Agentic runs locally only. There is **no telemetry**, no analytics and no server of its
+own. The only network connections are:
 
-### Keine App-Sandbox
+- **`api.github.com`** for the GitHub tab, using the token of your local `gh` login.
+  `gh` is only launched from `/opt/homebrew/bin` or `/usr/local/bin`, never via `PATH`.
+- **Links you drop onto the shelf**, downloaded once without cookies (limit 500 MB).
 
-Agentic läuft bewusst ohne App-Sandbox und wird nicht über den App Store verteilt. Die
-Sandbox würde verhindern, was die App ausmacht: Hook-Dateien in `~/.claude` und `~/.codex`
-schreiben, `gh` starten, Terminal und Musik-Apps per AppleScript steuern und einen Socket
-anbieten, den Agents aus dem Terminal erreichen. Die App hat damit die Rechte deines
-Benutzerkontos; die einzelnen Datenzugriffe sind unten aufgeführt.
+The app runs without the App Sandbox on purpose: it writes hook files to `~/.claude` and
+`~/.codex`, runs `gh`, controls Terminal and music apps via AppleScript and offers a
+socket that agents reach from the terminal. Permission requests stay in memory only.
+Permissions, stored data and retention are listed in detail in the
+[German README](README.de.md#sicherheit-und-datenschutz).
 
-### Berechtigungen
+Please report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-| Berechtigung | Wofür | Ohne Freigabe |
-| --- | --- | --- |
-| Kalender (voller Zugriff) | Termine im Home-Tab, Erinnerung an Meetings | kein Kalender |
-| Automation: Terminal | Fenster einer Session nach vorne holen | Klick auf Session ohne Wirkung |
-| Automation: Spotify / Music | Titel lesen, Play/Pause/Vor/Zurück | keine Musiksteuerung |
+## License
 
-Nicht benötigt: Bedienungshilfen, Eingabeüberwachung, Bildschirmaufnahme. Die globalen
-Kürzel nutzen `RegisterEventHotKey`; für den aktiven Bildschirm liest die App nur
-Fensterpositionen (`CGWindowListCopyWindowInfo`), keine Inhalte oder Titel. Die
-Helligkeit für das adaptive Aussehen kommt aus der privaten DisplayServices-Funktion.
-
-### Daten und wo sie bleiben
-
-| Bereich | Was | Wo | Wie lange |
-| --- | --- | --- | --- |
-| Berechtigungsanfragen | Agent, Session-ID, Projektordner, Tool und dessen Eingaben (z. B. Befehl, Dateipfad), deine Antwort samt Begründungstext | nur im Arbeitsspeicher; die Antwort geht über den Socket an den Agent | bis zur Antwort bzw. bis die Session endet; nichts auf der Platte |
-| Lokaler Socket | Verbindung Bridge ↔ App | `~/Library/Application Support/Agentic/bridge.sock`, Ordner `0700`, Socket `0600` | solange die App läuft; andere Benutzer haben keinen Zugriff. Grenzen: [docs/protocol.md](docs/protocol.md) |
-| Hook-Settings | Einträge für `agentic-bridge` | `~/.claude/settings.json`, `~/.codex/hooks.json`; vorher je ein Backup `*.agentic-backup-<Zeit>` daneben | dauerhaft; Backups bleiben, bis du sie löschst. Fremde Hooks bleiben unangetastet |
-| „Immer erlauben“ (Codex) | erlaubte Befehle | `~/Library/Application Support/Agentic/codex-allow-rules.json` | bis du die Regel in den Einstellungen entfernst |
-| Zwischenablage | die letzten 10 Einträge (Text, Link, Bild) | nur im Arbeitsspeicher | bis zum Beenden der App. Als vertraulich oder flüchtig markierte Inhalte (z. B. aus Passwortmanagern) werden übersprungen |
-| Ablage (Shelf) | hineingezogene Dateien bis 500 MB | `~/Library/Caches/io.github.lucasseckk.Agentic/Shelf` | 15 Minuten, dann gelöscht |
-| Kalender | Termine der ausgewählten Kalender | gelesen über EventKit, nicht gespeichert | — |
-| Musik | aktueller Titel und Status | gelesen per AppleScript und Systembenachrichtigungen | — |
-| GitHub | Token von `gh auth token`, Benachrichtigungen, PRs, Issues | Token nur im Arbeitsspeicher | bis zum Beenden oder bis GitHub es ablehnt |
-| Einstellungen | Agent-Zuweisung, Kürzel, ausgeblendete Kalender, Musikquelle, Aussehen | `UserDefaults` (`io.github.lucasseckk.Agentic`) | dauerhaft |
-| Fehlermeldungen | kurze Meldungen, z. B. wenn der Socket fehlt | macOS-Systemprotokoll (`NSLog`) | nach Systemvorgaben |
-
-### Netzwerk
-
-- **`api.github.com`** für den GitHub-Tab und Hinweise auf neue Pull Requests, mit dem
-  Token deines lokal angemeldeten `gh`. `gh` wird nur aus `/opt/homebrew/bin` bzw.
-  `/usr/local/bin` gestartet, nie über `PATH`. Gemergt wird nur auf Klick.
-- **Links, die du in die Ablage ziehst** (`http`/`https`), lädt die App einmalig ohne
-  Cookies herunter (flüchtige Sitzung, Abbruch über 500 MB).
-
-Meeting-, PR- und Issue-Links öffnet die App nur auf Klick im Standardbrowser.
-
-Sicherheitslücken bitte nach [SECURITY.md](SECURITY.md) melden.
-
-## Lizenz
-
-[MIT](LICENSE). Das gilt für den gesamten Inhalt des Repositorys, auch für die
-Pixel-Figuren, die als eigener Code in `Sources/Agentic/Figures/` gezeichnet werden.
-Agentic nutzt keine fremden Bild- oder Marken-Assets.
+[MIT](LICENSE). This covers the entire repository, including the pixel figures, which
+are drawn in code in `Sources/Agentic/Figures/`. Agentic uses no third-party image or
+brand assets.
